@@ -97,7 +97,7 @@ textarea{width:100%;min-height:130px;font:16px/1.5 Inter,sans-serif;padding:10px
   <div class="card"><h2>Keyboard</h2>
     <div class="keys">
       <div>Turn: <kbd>Q</kbd>/<kbd>A</kbd> ① &nbsp;<kbd>W</kbd>/<kbd>S</kbd> ② &nbsp;<kbd>E</kbd>/<kbd>D</kbd> ③ &nbsp;<kbd>R</kbd>/<kbd>F</kbd> ④ &nbsp;<kbd>T</kbd>/<kbd>G</kbd> P &nbsp;<kbd>Y</kbd>/<kbd>H</kbd> A &nbsp;arrows S</div>
-      <div>Press: <kbd>1</kbd>–<kbd>4</kbd>, <kbd>/</kbd> for S &nbsp; Oct + <kbd>Enter</kbd> or <kbd>]</kbd> &nbsp; Oct − <kbd>Esc</kbd> or <kbd>[</kbd> &nbsp; Play <kbd>Space</kbd> &nbsp; Home (tap) toggles Song and Mixer: <kbd>M</kbd> &nbsp; Hold Home: hold <kbd>Shift</kbd> &nbsp; Edit <kbd>Z</kbd> &nbsp; REC <kbd>C</kbd> (hold to clear) &nbsp; FX <kbd>X</kbd>, then hold <kbd>1</kbd>–<kbd>=</kbd> &nbsp; Hold Sel: hold <kbd>Ctrl</kbd>, then <kbd>1</kbd>–<kbd>4</kbd> mutes tracks</div>
+      <div>Press: <kbd>1</kbd>–<kbd>4</kbd>, <kbd>/</kbd> for S &nbsp; Oct + <kbd>Enter</kbd> or <kbd>]</kbd> &nbsp; Oct − <kbd>Esc</kbd> or <kbd>[</kbd> &nbsp; Play <kbd>Space</kbd> &nbsp; Home (tap) toggles Song and Mixer: <kbd>M</kbd>, where <kbd>1</kbd>–<kbd>5</kbd> select channels &nbsp; Hold Home: hold <kbd>Shift</kbd> &nbsp; Edit <kbd>Z</kbd> &nbsp; REC <kbd>C</kbd> (hold to clear) &nbsp; FX <kbd>X</kbd>, then hold <kbd>1</kbd>–<kbd>=</kbd> &nbsp; Hold Sel: hold <kbd>Ctrl</kbd>, then <kbd>1</kbd>–<kbd>4</kbd> mutes tracks</div>
       <div>Mouse: scroll or drag a knob to turn it, click it to press.</div>
     </div>
   </div>
@@ -157,11 +157,9 @@ const envMs=(v,max)=>max*Math.pow(v/100,2),fms=ms=>ms<1000?Math.round(ms)+' ms':
 const PAGES=[{name:'Sequence'},{name:'Chord',key:'chd',chord:true},{name:'Feel',key:'vel',vel:true},{name:'Rolls',key:'rol',roll:true},
  {name:'Env',key:'env',ps:[P('Attack','att',0,100,1,v=>fms(envMs(v,2000))),P('Decay','dec',0,100,1,v=>fms(envMs(v,2000))),P('Release','rel',0,100,1,v=>fms(envMs(v,4000))),P('Sustain','sus',0,100,1,v=>v+'%')]},
  {name:'Compressor/Limiter',key:'comp',ps:[P('Amount: more squash, colour and loudness','amt',0,100,1,v=>v?'Amount '+v:'Off')]},
- {name:'Reverb',key:'rev',ps:[P('Type','type',0,3,1,v=>RTYPE[v]),P('Size','size',0,100,1,String),P('High frequency dampen','damp',0,100,1,String),P('Mix','mix',0,100,1,String)]},
  {name:'Tremolo',key:'trm',ps:[P('Speed','spd',0,8,1,v=>TRS[v]),P('Depth','dep',0,100,1,v=>v+'%'),P('Shape','shp',0,3,1,v=>TSH[v])]},
- {name:'Delay',key:'dly',ps:[P('Type','type',0,2,1,v=>DTYPE[v]),P('Time (1/32 to 2 bars)','time',0,13,1,v=>DTIME[v]),P('Feedback','fb',0,95,1,String),P('Mix','mix',0,100,1,String)]},
  {name:'EQ',key:'eq',ps:[P('Low gain','low',-12,12,1,v=>'Low '+sgn(v)+' dB'),P('Mid gain','mid',-12,12,1,v=>'Mid '+sgn(v)+' dB'),P('Mid frequency','freq',0,7,1,v=>'Mid freq '+khz(EQF[v])),P('High gain','high',-12,12,1,v=>'High '+sgn(v)+' dB')]}];
-const fx=INST.map((_,t)=>({env:{att:0,dec:40,rel:55,sus:100},trm:{spd:4,dep:0,shp:0},comp:{amt:0},rev:{type:0,size:10,damp:80,mix:0},dly:{type:0,time:1,fb:50,mix:0},eq:{high:0,mid:0,freq:4,low:0}}));
+const fx=INST.map((_,t)=>({env:{att:0,dec:40,rel:55,sus:100},trm:{spd:4,dep:0,shp:0},comp:{amt:0},eq:{high:0,mid:0,freq:4,low:0}}));
 let tp=0;
 const pname=t=>INSTR[inst[t]].n;
 const isNotes=l=>l==='Notes';
@@ -188,7 +186,15 @@ const held=new Set();let lastFx=0,fxPrev='song',repAnchor=0,rollStart=0;
 const fxOn=id=>held.has(PFX.findIndex(q=>q.id===id)),fxv=id=>PFX.find(q=>q.id===id).v;
 const soloMode=()=>scr==='seq'||(scr==='fx'&&fxPrev==='seq')||previewing;
 /* mixer: four tracks plus master. lvl in dB (-41 means off), pan -100..100, flt -100 (LP) .. 100 (HP) */
-const mix=[0,1,2,3,4].map(()=>({lvl:0,pan:0,flt:0,cmp:0}));let msel=0,mtp=0;const MPAGES=['Levels & Pan','Filter','Compressor/Limiter'];
+const mix=[0,1,2,3,4].map(()=>({lvl:0,pan:0,flt:0,cmp:0,rev:0,dly:0}));let mtp=0;
+/* mixer channels selected with white keys 1-5 (5 is Master); the encoders change all of them.
+   Reverb and Delay have no Master send, so there the selection counts tracks only */
+const msel=new Set([0]);
+const mchans=()=>[...msel].filter(i=>mtp<3||i<4).sort((a,b)=>a-b);
+function mpick(i){if(i>4||mtp>=3&&i===4)return;const on=mchans();if(msel.has(i)){if(on.length>1||!on.includes(i))msel.delete(i)}else msel.add(i);render()}
+const mname=ch=>!ch.length?'Select a track':ch.length===1?(ch[0]<4?'Track '+(ch[0]+1):'Master'):(ch.some(i=>i<4)?'Tracks ':'')+ch.map(i=>i<4?i+1:'M').join(', ');const MPAGES=['Levels & Pan','Filter','Compressor/Limiter','Reverb','Delay'];
+/* one reverb and one tape delay shared by the song; each track sends to them post-fader (rev, dly in mix[]) */
+const bus={rev:{type:0,size:10,damp:80},dly:{type:0,time:1,fb:50}};
 const dbs=v=>v<=-41?'−∞ dB':(v>0?'+':v<0?'−':'')+Math.abs(v)+' dB',pans=v=>v===0?'C':(v<0?'L ':'R ')+Math.abs(v)+'%',flts=v=>v===0?'Off':(v>0?'HP ':'LP ')+Math.abs(v)+'%';
 /* list screens: Add block, Change part, New part */
 let pick=null;
@@ -328,10 +334,10 @@ function txt(s,x,y,size=16,col=W,align='left',wt=400,it=''){X.font=it+wt+' '+siz
 function rr(x,y,w,h,r,fill,stroke,lw=1){X.beginPath();X.roundRect(x,y,w,h,r);if(fill){X.fillStyle=fill;X.fill()}if(stroke){X.lineWidth=lw;X.strokeStyle=stroke;X.stroke()}}
 function badge(x,y,n,c=W){X.beginPath();X.arc(x+7.6,y+7.6,7.6,0,7);X.fillStyle=c;X.fill();txt(n,x+7.6,y+.2,11,DARK,'center',700)}
 let labels=false;
-const LBL={rol:['Lane','Time','Step','Roll'],chd:['Key','Note','Step','Chord'],mixer:{1:'Channel',2:'Level',3:'Pan',S:'Page'},pick:{3:'Choose'},vel:['Lane','Swing','Step','Accent'],song:{1:'BPM',2:'Time sig',3:'Block',4:'Part',S:'Jog'},part:{3:'Track',4:'Bars'},
+const LBL={rol:['Lane','Time','Step','Roll'],chd:['Key','Note','Step','Chord'],mixer:{K:'Keys 1–5',2:'Level',3:'Pan',S:'Page'},pick:{3:'Choose'},vel:['Lane','Swing','Step','Accent'],song:{1:'BPM',2:'Time sig',3:'Block',4:'Part',S:'Jog'},part:{3:'Track',4:'Bars'},
  seq:{1:'Lane',2:'Time sig',3:'Length',4:'Step block',P:'Instrument',A:'Variation',S:'Page'},
- env:['Attack','Decay','Release','Sustain'],trm:['Speed','Depth','Shape'],comp:['Amount'],rev:['Type','Size','HF damp','Mix'],dly:['Type','Time','Feedback','Mix'],eq:['Low gain','Mid gain','Mid freq','High gain']};
-function lbl(k){if(scr==='confirm')return null;if(scr==='fx')return k==='1'?'Setting':null;if(scr==='mixer'&&mtp>=1&&k==='2')return mtp===1?'Filter':'Amount';if(scr==='seq'&&tp&&'1234'.includes(k))return LBL[PAGES[tp].key][+k-1];return LBL[scr][k]}
+ env:['Attack','Decay','Release','Sustain'],trm:['Speed','Depth','Shape'],comp:['Amount'],eq:['Low gain','Mid gain','Mid freq','High gain']};
+function lbl(k){if(scr==='confirm')return null;if(scr==='fx')return k==='1'?'Setting':null;if(scr==='mixer'&&mtp>=3&&'1234'.includes(k))return(mtp===3?['Type','Size','HF damp','Mix']:['Type','Mix','Time','Feedback'])[+k-1];if(scr==='mixer'&&mtp>=1&&k==='2')return mtp===1?'Filter':'Amount';if(scr==='seq'&&tp&&'1234'.includes(k))return LBL[PAGES[tp].key][+k-1];return LBL[scr][k]}
 /* value text that turns into the control's label while Home is held */
 function lt(k,v,x,y,size=16,align='left'){if(v===INACT){txt('Inactive',x,y,size,'#7c7b82',align,400,'italic ');return}if(v&&v.dim!=null){txt(v.dim,x,y,size,'#7c7b82',align,400,'italic ');return}if(labels){const l=lbl(k);if(l!=null){txt(l,x,y+2,13,TEAL,align,600);return}}txt(v,x,y,size,W,align)}
 function bar(){X.fillStyle=TEAL;X.fillRect(0,0,240,10.2)}
@@ -380,8 +386,9 @@ const draw={
    if(v3!=null){badge(10,217,'3');lt('3',v3,29,214)}if(v4!=null){lt('4',v4,213,212,16,'right');badge(218,215.2,'4')}};
   bar();txt('Mixer',10.4,31,20);badge(15,55,'S');lt('S',MPAGES[mtp],35,53);
   [32,72,112,152,208].forEach((cx,i)=>{const m=mix[i];
+   if(mtp>=3&&i===4)return;/* the sends: tracks only */
    txt(i<4?String(i+1):'M',cx,148,16,W,'center');
-   if(i===msel)rr(cx-16,79,32,96,2,null,W,2);
+   if(msel.has(i))rr(cx-16,79,32,96,2,null,W,2);
    X.strokeStyle=W;X.lineWidth=1.5;
    if(mtp===0){X.beginPath();X.moveTo(cx-11,87.5);X.lineTo(cx+11,87.5);X.moveTo(cx+m.pan/100*11,83.5);X.lineTo(cx+m.pan/100*11,92);X.stroke();
     const lv=strips&&playing?strips[i].an.map(meter):[0,0];
@@ -389,12 +396,20 @@ const draw={
      if(h>0)rr(x,146-h,9,h,1,db>-3?'#ff8a3d':'#b8dc1e');else{X.fillStyle='#b8dc1e';X.fillRect(x,144,9,2)}})}
    else if(mtp===1){X.beginPath();X.moveTo(cx-11,122);X.lineTo(cx+11,122);X.stroke();
     const h=Math.round(Math.abs(m.flt)/100*36);if(h)rr(cx-5,m.flt>0?122-h:122,9,h,1,'#f0f0f0')}
+   else if(mtp>=3){/* the track's send, a fader from the bottom */
+    X.beginPath();X.moveTo(cx-11,146.5);X.lineTo(cx+11,146.5);X.moveTo(cx-11,92.5);X.lineTo(cx+11,92.5);X.stroke();
+    const h=Math.round((mtp===3?m.rev:m.dly)/100*53);if(h)rr(cx-5,146-h,9,h,1,'#f0f0f0')}
    else{/* amount in white from the bottom; live gain reduction in orange from the top */
     X.beginPath();X.moveTo(cx-11,146.5);X.lineTo(cx+11,146.5);X.moveTo(cx-11,92.5);X.lineTo(cx+11,92.5);X.stroke();
     const h=Math.round(m.cmp/100*53);if(h)rr(cx-10,146-h,9,h,1,'#f0f0f0');
     const gr=strips&&playing?-strips[i].cmp.reduction:0,g=Math.round(clamp(gr/20,0,1)*53);if(g)rr(cx+1,93,9,g,1,'#ff8a3d')}});
-  const sel=mix[msel],nm=msel<4?'Track '+(msel+1):'Master';
-  if(mtp===0)corners(nm,dbs(sel.lvl),pans(sel.pan),null);else if(mtp===1)corners(nm,flts(sel.flt),null,null);else corners(nm,sel.cmp?'Amount '+sel.cmp:'Off',null,null);
+  /* values shown are the first selected channel's; the faders show each */
+  const ch=mchans(),sel=mix[ch.length?ch[0]:0],nm=mname(ch);
+  /* the channels the white keys selected, top right */
+  lt('K',nm,229,33,16,'right');
+  if(mtp===0)corners(null,dbs(sel.lvl),pans(sel.pan),null);else if(mtp===1)corners(null,flts(sel.flt),null,null);else if(mtp===2)corners(null,sel.cmp?'Amount '+sel.cmp:'Off',null,null);
+  else if(mtp===3)corners(RTYPE[bus.rev.type],'Size '+bus.rev.size,'Damp '+bus.rev.damp,!ch.length?null:sel.rev?'Mix '+sel.rev:'Off');
+  else corners(DTYPE[bus.dly.type],!ch.length?null:sel.dly?'Mix '+sel.dly:'Off',(t=>/bar/.test(t)?t:'1/'+t)(DTIME[bus.dly.time]),'Feedback '+bus.dly.fb);
   if(scr==='mixer'&&playing&&!mixRaf)mixRaf=requestAnimationFrame(()=>{mixRaf=0;if(scr==='mixer')render()});
  },
  pick(){
@@ -454,10 +469,11 @@ const CTL={
  fx:{
   1:{t:'Setting for the last effect pressed',note:'Hold white keys 1–12 to play effects. Several at once is fine',turn:d=>{if(!held.size)return;const q=PFX[lastFx],was=q.v;q.v=clamp(q.v+d*(q.st||2),q.lo??0,q.hi??100);if(q.v!==was)recEv('val',lastFx,q.v);if(q.id==='frz'&&q.v!==was)frzGrab();applyPfx()}}},
  mixer:{
-  1:{t:'Channel: tracks 1–4 or Master',turn:d=>msel=clamp(msel+d,0,4)},
-  2:{t:'Level, filter or compression, by page',note:'Filter: right for high-pass, left for low-pass. Compressor: one knob, a limiter at the top',turn:d=>{const m=mix[msel];if(mtp===0)m.lvl=clamp(m.lvl+d,-41,6);else if(mtp===1)m.flt=clamp(m.flt+d*5,-100,100);else m.cmp=clamp(m.cmp+d*2,0,100);applyMix()}},
-  3:{t:'Pan',note:'Levels & Pan page only',turn:d=>{if(mtp===0){mix[msel].pan=clamp(mix[msel].pan+d*5,-100,100);applyMix()}}},
-  S:{t:'Page: Levels & Pan, Filter, Compressor/Limiter',turn:d=>{mtp=clamp(mtp+d,0,2);loadNote()}}},
+  1:{t:'Reverb or delay type, by page',note:'Reverb: Hall, Room, Plate, Spring. Delay: Tape, Digital, Ping. Shared by all tracks',turn:d=>{if(mtp===3)bus.rev.type=clamp(bus.rev.type+d,0,3);else if(mtp===4)bus.dly.type=clamp(bus.dly.type+d,0,DTYPE.length-1);applyMix()}},
+  2:{t:'Level, filter, compression, reverb size or delay mix, by page',note:'Level, filter, compression and delay mix change every channel selected with white keys 1–5 (5 is Master). Filter: right for high-pass, left for low-pass. Compressor: one knob, a limiter at the top. Reverb size is shared by all tracks',turn:d=>{if(mtp===3){bus.rev.size=clamp(bus.rev.size+d,0,100);applyMix();return}for(const i of mchans()){const m=mix[i];if(mtp===0)m.lvl=clamp(m.lvl+d,-41,6);else if(mtp===1)m.flt=clamp(m.flt+d*5,-100,100);else if(mtp===2)m.cmp=clamp(m.cmp+d*2,0,100);else m.dly=clamp(m.dly+d*2,0,100)}applyMix()}},
+  3:{t:'Pan, reverb high frequency dampen or delay time, by page',note:'Pan changes every channel selected. Dampen and delay time are shared by all tracks',turn:d=>{if(mtp===0)for(const i of mchans())mix[i].pan=clamp(mix[i].pan+d*5,-100,100);else if(mtp===3)bus.rev.damp=clamp(bus.rev.damp+d,0,100);else if(mtp===4)bus.dly.time=clamp(bus.dly.time+d,0,DTIME.length-1);applyMix()}},
+  4:{t:'Reverb mix or delay feedback, by page',note:'Reverb mix: how much of each selected track goes to the reverb. Feedback is shared by all tracks',turn:d=>{if(mtp===3){for(const i of mchans())mix[i].rev=clamp(mix[i].rev+d*2,0,100)}else if(mtp===4)bus.dly.fb=clamp(bus.dly.fb+d,0,95);applyMix()}},
+  S:{t:'Page: Levels & Pan, Filter, Compressor/Limiter, Reverb, Delay',turn:d=>{mtp=clamp(mtp+d,0,MPAGES.length-1);loadNote()}}},
  pick:{
   3:{t:'Choose',p:'Oct + confirms, Oct − goes back. On a seed, hold Sel to hear it',turn:d=>{const was=pick.sel;pick.sel=clamp(pick.sel+d,0,pick.items.length-1);if(pick.sel!==was){pick.preview=null;if(previewing){stopPreview();startPreview()}}}}},
  song:{
@@ -500,11 +516,11 @@ const EDITC={
 const SHARED={
   P:{t:'Instrument',note:'Felt kit, Mallet, Organ or Percussion',p:'Changing it resets the variation to the first one',turn:d=>{const n=clamp(inst[row]+d,0,INSTR.length-1);if(n!==inst[row]){inst[row]=n;ivar[row]=0;lane=0;edit=false;ensureLanes(row);if(PAGES[tp].chord&&!melodic())tp=0}}},
   A:{t:'Instrument variation',note:'Four per instrument',turn:d=>ivar[row]=clamp(vi(row)+d,0,3)},
-  S:{t:'Page: Sequence, Chord (melodic tracks), Feel, Rolls, Env, Comp, Reverb, Delay, EQ',turn:d=>{const was=stepPage();let n=clamp(tp+d,0,PAGES.length-1);
+  S:{t:'Page: Sequence, Chord (melodic tracks), Feel, Rolls, Env, Comp, Tremolo, EQ',turn:d=>{const was=stepPage();let n=clamp(tp+d,0,PAGES.length-1);
    if(PAGES[n].chord&&!melodic())n=clamp(n+(d>0?1:-1),0,PAGES.length-1);if(PAGES[n].chord&&!melodic())n=tp;tp=n;edit=false;
    if(stepPage()&&!was){const a=seqOf(row).lanes[INST[row].lanes[lane]],pg=Math.floor(cursor/16)*16,f=a.findIndex((v,i)=>i>=pg&&v&&v!=='T');cursor=f>=0?f:pg}
    else if(!stepPage())cursor=Math.floor(cursor/16)*16;loadNote()}}};
-function cmap(){if(scr==='mixer'&&mtp>=1){const m=Object.assign({},CTL.mixer);delete m['3'];return m}
+function cmap(){if(scr==='mixer'){const m=Object.assign({},CTL.mixer);if(mtp===1||mtp===2)delete m['3'];if(mtp<3){delete m['1'];delete m['4']}return m}
  if(scr!=='seq')return CTL[scr];
  const base=isRoll()?ROLLC:isChord()?CHORDC:isVel()?VELC:tp===0&&edit&&melodic()?Object.assign({},CTL.seq,EDITC):tp?Object.fromEntries(PAGES[tp].ps.map((q,i)=>[String(i+1),{t:q.n,turn:d=>{const st=fx[row][PAGES[tp].key];st[q.k]=clamp(st[q.k]+d*q.st,q.lo,q.hi);applyFx(row)}}])):CTL.seq;
  const m=Object.assign({},base,SHARED);if(tp===0&&melodic()&&!edit)delete m['1'];if(isChord()){delete m['1'];delete m['2']}else if((isVel()||isRoll())&&melodic())delete m['1'];else if(tp===0&&edit&&melodic()){delete m['1'];delete m['2']}return m}
@@ -528,6 +544,7 @@ stepsEl.addEventListener('pointerdown',e=>{if(scr!=='fx')return;const b=e.target
 ['pointerup','pointercancel'].forEach(ev=>stepsEl.addEventListener(ev,e=>{if(scr!=='fx')return;const b=e.target.closest('button');if(b)fxRelease(+b.dataset.i)}));
 stepsEl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||scr==='fx')return;
  if(selHeld){const i=+b.dataset.i;if(i<4){muted[i]=!muted[i];render()}return}
+ if(scr==='mixer'){mpick(+b.dataset.i);return}
  if(scr==='seq'&&stepPage()){const i=Math.floor(cursor/16)*16+ +b.dataset.i;if(i<seqOf(row).len){cursor=i;render()}return}
  if(scr!=='seq'||tp)return;
  const s=seqOf(row),i=Math.floor(cursor/16)*16+ +b.dataset.i;if(i>=s.len)return;const l=INST[row].lanes[lane],a=s.lanes[l],now=performance.now();
@@ -601,6 +618,7 @@ function render(){
  stepsEl.querySelectorAll('.w').forEach((b,i)=>{
   if(scr==='fx'){b.classList.toggle('lit',held.has(i));b.disabled=i>=PFX.length;b.textContent=i+1;return}
   if(selHeld){b.classList.toggle('lit',i<4&&!muted[i]);b.disabled=i>=4;b.textContent=i<4?'T'+(i+1):i+1;return}
+  if(scr==='mixer'){const ok=i<4||i===4&&mtp<3;b.classList.toggle('lit',ok&&msel.has(i));b.disabled=!ok;b.textContent=i<4?'T'+(i+1):i===4?'M':i+1;return}
   b.textContent=i+1;b.classList.toggle('lit',!!lit&&base+i<lit.len&&!!lit.lanes[INST[row].lanes[lane]][base+i]);b.disabled=!lit||base+i>=lit.len});
  document.getElementById('sel').classList.toggle('on',selHeld);
  document.getElementById('edit').classList.toggle('on',edit);
@@ -686,18 +704,30 @@ function applyMix(){if(!strips)return;strips.forEach((st,i)=>{const m=mix[i],now
  /* one knob: gentle glue at low settings, a limiter (20:1, fast) at the top; makeup keeps it about as loud */
  const a=m.cmp/100;st.cmp.threshold.setTargetAtTime(-30*a,now,.02);st.cmp.ratio.setTargetAtTime(1+19*a*a,now,.02);st.cmp.knee.value=6;
  st.cmp.attack.value=Math.max(0,.012*(1-a));st.cmp.release.value=.18;st.mk.gain.setTargetAtTime(1,now,.02);/* the browser compressor adds its own makeup gain, so none is added here */
- const f=m.flt;st.flt.type=f>=0?'highpass':'lowpass';st.flt.Q.value=.9;st.flt.frequency.setTargetAtTime(f===0?(st.flt.type==='highpass'?10:22000):f>0?20*Math.pow(600,f/100):20000*Math.pow(1/100,-f/100),now,.02)})}
+ const f=m.flt;st.flt.type=f>=0?'highpass':'lowpass';st.flt.Q.value=.9;st.flt.frequency.setTargetAtTime(f===0?(st.flt.type==='highpass'?10:22000):f>0?20*Math.pow(600,f/100):20000*Math.pow(1/100,-f/100),now,.02);
+ if(sb&&i<4){sb.rsend[i].gain.setTargetAtTime(m.rev/100,now,.02);sb.dsend[i].gain.setTargetAtTime(m.dly/100,now,.02)}});applyBus()}
 function meter(a){const d=new Float32Array(a.fftSize);a.getFloatTimeDomainData(d);let p=0;for(const v of d)p=Math.max(p,Math.abs(v));return p}
 function buildChains(){master=A.createBiquadFilter();master.type='lowpass';master.frequency.value=8500;master.Q.value=.3;master.connect(A.destination);
- const ms=strip(master,true);buildPfx(ms.in);strips=[0,1,2,3].map(()=>strip(pf.in)).concat([ms]);applyMix();
+ const ms=strip(master,true);buildPfx(ms.in);strips=[0,1,2,3].map(()=>strip(pf.in)).concat([ms]);
+ /* the shared reverb and tape delay: fed post-fader from each track, returned before the performance FX */
+ sb={conv:A.createConvolver(),damp:A.createBiquadFilter(),wet:A.createGain(),dl:A.createDelay(20),fb:A.createGain(),tone:A.createBiquadFilter(),rkey:'',
+  rsend:[0,1,2,3].map(()=>A.createGain()),dsend:[0,1,2,3].map(()=>A.createGain())};
+ sb.damp.type='lowpass';sb.tone.type='lowpass';sb.tone.frequency.value=2500;sb.wet.gain.value=.8;
+ sb.conv.connect(sb.damp).connect(sb.wet).connect(pf.in);sb.dl.connect(sb.tone).connect(sb.fb).connect(sb.dl);sb.dl.connect(pf.in);
+ [0,1,2,3].forEach(t=>{strips[t].lvl.connect(sb.rsend[t]).connect(sb.conv);strips[t].lvl.connect(sb.dsend[t]).connect(sb.dl)});
+ applyMix();
  chains=INST.map((_,t)=>{const c={in:A.createGain(),comp:A.createDynamicsCompressor(),sat:A.createWaveShaper(),make:A.createGain(),akey:-1,low:A.createBiquadFilter(),mid:A.createBiquadFilter(),high:A.createBiquadFilter(),
-  damp:A.createBiquadFilter(),conv:A.createConvolver(),wet:A.createGain(),dsend:A.createGain(),dl:A.createDelay(20),fb:A.createGain(),tone:A.createBiquadFilter(),rkey:'',trA:A.createGain(),lfo:A.createOscillator(),lfoLP:A.createBiquadFilter(),lfoA:A.createGain()};
+  trA:A.createGain(),lfo:A.createOscillator(),lfoLP:A.createBiquadFilter(),lfoA:A.createGain()};
  c.lfoLP.type='lowpass';c.lfoLP.frequency.value=40;c.lfoA.gain.value=0;c.lfo.connect(c.lfoLP).connect(c.lfoA).connect(c.trA.gain);c.lfo.start();
- c.low.type='lowshelf';c.low.frequency.value=200;c.mid.type='peaking';c.mid.Q.value=1;c.high.type='highshelf';c.high.frequency.value=5000;c.tone.type='lowpass';
- c.in.connect(c.comp).connect(c.sat).connect(c.make).connect(c.low).connect(c.mid).connect(c.high).connect(c.trA);c.trA.connect(strips[t].in);
- c.damp.type='lowpass';c.trA.connect(c.conv).connect(c.damp).connect(c.wet).connect(strips[t].in);
- c.trA.connect(c.dsend).connect(c.dl);c.dl.connect(c.tone).connect(c.fb).connect(c.dl);c.dl.connect(strips[t].in);return c});
+ c.low.type='lowshelf';c.low.frequency.value=200;c.mid.type='peaking';c.mid.Q.value=1;c.high.type='highshelf';c.high.frequency.value=5000;
+ c.in.connect(c.comp).connect(c.sat).connect(c.make).connect(c.low).connect(c.mid).connect(c.high).connect(c.trA);c.trA.connect(strips[t].in);return c});
  INST.forEach((_,t)=>applyFx(t))}
+let sb=null;
+/* the shared buses' settings; the delay time follows the tempo */
+function applyBus(){if(!sb)return;const now=A.currentTime,r=bus.rev;
+ const rk=r.type+'/'+r.size;if(rk!==sb.rkey){sb.rkey=rk;sb.conv.buffer=impulse([3.5,1.2,2,1.5][r.type]*(.15+r.size/100))}
+ sb.damp.frequency.value=20000*Math.pow(.05,r.damp/100);
+ sb.dl.delayTime.setTargetAtTime(DBEAT[bus.dly.time]*60/song.tempo,now,.02);sb.fb.gain.setTargetAtTime(bus.dly.fb/100,now,.02);sb.tone.frequency.value=[2500,18000,9000][bus.dly.type]}
 function applyFx(t){if(!chains)return;const c=chains[t],f=fx[t],now=A.currentTime;
  {const tr=f.trm,d=tr.dep/100;if(c.lfo.type!==TSHT[tr.shp])c.lfo.type=TSHT[tr.shp];c.lfo.frequency.setTargetAtTime(song.tempo/60/TRB[tr.spd],now,.02);c.trA.gain.setTargetAtTime(1-d/2,now,.02);c.lfoA.gain.setTargetAtTime(d/2,now,.02)}
  const a=f.comp.amt/100;
@@ -707,11 +737,7 @@ function applyFx(t){if(!chains)return;const c=chains[t],f=fx[t],now=A.currentTim
     at typical signal levels. Correct for it so Amount gives a modest lift, about +4 dB at 100 */
  const NET=[0,3.8,5.75,7.55,8.95,9.65,9.95,9.9,9.85,9.7,9.45],q=a*10,lo=Math.floor(q),net=NET[lo]+(NET[Math.min(10,lo+1)]-NET[lo])*(q-lo);
  c.make.gain.setTargetAtTime(Math.pow(10,(4*a-net)/20),now,.02);
- c.low.gain.value=f.eq.low;c.mid.gain.value=f.eq.mid;c.mid.frequency.value=EQF[f.eq.freq];c.high.gain.value=f.eq.high;
- const rk=f.rev.type+'/'+f.rev.size;if(rk!==c.rkey){c.rkey=rk;c.conv.buffer=impulse([3.5,1.2,2,1.5][f.rev.type]*(.15+f.rev.size/100))}
- c.damp.frequency.value=20000*Math.pow(.05,f.rev.damp/100);c.wet.gain.setTargetAtTime(f.rev.mix/100*.8,now,.02);
- c.dl.delayTime.setTargetAtTime(DBEAT[f.dly.time]*60/song.tempo,now,.02);c.fb.gain.setTargetAtTime(f.dly.fb/100,now,.02);
- c.dsend.gain.setTargetAtTime(f.dly.mix/100,now,.02);c.tone.frequency.value=[2500,18000,9000][f.dly.type]}
+ c.low.gain.value=f.eq.low;c.mid.gain.value=f.eq.mid;c.mid.frequency.value=EQF[f.eq.freq];c.high.gain.value=f.eq.high}
 let NB=null;
 const mf=n=>440*Math.pow(2,(n-69)/12);
 function voice(t,ln,when,note,steps=1,vel=80){if(!sound||!A)return;
@@ -822,7 +848,7 @@ function step(){
  const sp=solo?null:songPos(et),p=solo?part:song.blocks[sp.i],local=previewing?et%(stepsPerBar(song.sig)*4):solo?et%ptk(part):sp.local;
  /* Drop keeps only: 0 the kick, 1 the percussion track, 2 the melodic tracks; 3 removes kick and the organ */
  const dropLv=fxOn('drop')?Math.min(3,Math.floor(fxv('drop')/25)):-1,hf=fxOn('half')?[2,3,4][Math.min(2,Math.floor(fxv('half')/34))]:1;
- if(A){if(chains)INST.forEach((_,t)=>applyFx(t));const when=Math.max(A.currentTime,next);
+ if(A){if(chains)INST.forEach((_,t)=>applyFx(t));applyBus();const when=Math.max(A.currentTime,next);
   INST.forEach((ins,t)=>{if(muted[t])return;const kd=INSTR[inst[t]].kind;
    if(dropLv===0&&kd!=='drum'||dropLv===1&&kd!=='perc'||dropLv===2&&kd!=='mallet'&&kd!=='organ'&&kd!=='pad'&&kd!=='voice'||dropLv===3&&kd==='organ')return;
    if(fxOn('roll')&&kd==='drum'){const n=[1,2,3,4][Math.min(3,Math.floor(fxv('roll')/25))],dt=tickSec()*hf/n,v=Math.min(100,55+(tick-rollStart)*3);for(let k=0;k<n;k++)voice(t,'Snare',when+k*dt,true,1,v)}
@@ -865,6 +891,7 @@ document.addEventListener('keydown',e=>{if(scr==='fx'&&FXK.includes(e.key)&&e.ke
 document.addEventListener('keyup',e=>{if(scr==='fx'&&FXK.includes(e.key)&&e.key.length===1)fxRelease(FXK.indexOf(e.key))});
 document.addEventListener('keydown',e=>{if(e.target.matches('textarea,input'))return;const k=e.key.toLowerCase();if(k==='x'){toggleFx();return}
  if(KEYS[k]){turn(...KEYS[k]);e.preventDefault()}
+ else if(scr==='mixer'&&'12345'.includes(k)&&k.length===1){mpick(+k-1)}
  else if('1234'.includes(k)&&k.length===1){press(k)}
  else if(k==='/'){press('S')}
  else if(k==='z'){toggleEdit()}

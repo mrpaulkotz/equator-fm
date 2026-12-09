@@ -3,17 +3,22 @@
 Custom GPL-3.0 groovebox firmware for the M-Vave FM-1, designed in Figma and refined in a web prototype first.
 
 ## Where things are
-- **Web prototype:** `prototype/index.html`. It is a single file with Web Audio sound and a canvas drawn at the Figma coordinates ×3. It's also published as a claude.ai artifact: https://claude.ai/artifact/8vaX5ckwrhFmWPykp5zP9s
+- **Web prototype:** `prototype/index.html`. It's a single file with Web Audio sound and a canvas drawn at the Figma coordinates ×3. It's also published as a claude.ai artifact: https://claude.ai/artifact/8vaX5ckwrhFmWPykp5zP9s
 - **MIDI sync spec** (Claude doc): https://claude.ai/artifact/7kKCGrae9BH9wpnk9ygf2C
 - **Figma file:** https://www.figma.com/design/CObF1PqgFlCXNLwTIvc8KK/Untitled
-- **Reference firmware:** clone it next to the prototype.
-  - Felucca: https://github.com/hugelton/Felucca. This is the planned base.
-  - Sloop: https://github.com/isod89/sloop-fm1. It's a Felucca fork with the stable MIDI clock.
-  - fm1_open: M-Vave's official kit, from open.m-vave.com/fm1-workbench.
+- **Firmware:** `Felucca/`, a submodule pointing at our fork, https://github.com/mrpaulkotz/Felucca. Work goes on its `equator` branch.
+  - `origin` is the fork. `upstream` is https://github.com/hugelton/Felucca, which can fetch but not push.
+  - To take a Felucca release: `git fetch upstream --tags`, then `git merge vX.Y.Z` on `equator`.
+- **Build:** `./build-firmware.sh` at the top of the repo. See "Building" below.
+- **Reference firmware:**
+  - Sloop: `sloop-fm1/`, a submodule of https://github.com/isod89/sloop-fm1. It's a Felucca fork with the stable MIDI clock.
+  - fm1_open: M-Vave's official kit, from open.m-vave.com/fm1-workbench. Not cloned.
+- After a fresh clone, run `git submodule update --init --recursive`. Felucca has two submodules of its own: `firmware/engines` and `firmware/bsp`.
 
 ## Style of working
 - Plain, direct language, without em dashes.
 - Iterative: small changes, test, show, then ask.
+- The user does all git commits.
 - Sound aim: 1970s tropicalia via minimal techno and lo-fi. Cottage-y, not big. Good sounds from the start, not endless tweaking. Liked firmwares: JIANT, Mutable Dreams, H1.
 
 ## Hardware and controls
@@ -47,11 +52,22 @@ Custom GPL-3.0 groovebox firmware for the M-Vave FM-1, designed in Figma and ref
   - Oct+ confirms; Oct− cancels.
 - Edit on a block opens Change part; Oct+ on "+" opens Add block.
 - New part offers Blank, 13 equatorial genre seeds, or Copy. Holding Sel previews a seed.
-- Home toggles between Song and the Mixer (Levels & Pan, Filter, Compressor/Limiter).
+- Home toggles between Song and the Mixer.
 - Holding Home shows labels.
 
+### Mixer
+- S cycles through: Levels & Pan, Filter, Compressor/Limiter, Reverb, Delay.
+- White keys 1–5 select channels: 1–4 are the tracks, 5 is Master. More than one can be selected, and turning an encoder changes all of them. One channel always stays selected.
+- The selected channels show at the top right.
+- On Levels & Pan, Filter and Compressor/Limiter, ① does nothing.
+- **Reverb and Delay:** there's one reverb and one delay for the song. Each track sends to them after its fader, and they return before the performance FX. Master has no send, so key 5 is off on these pages.
+  - Reverb: ① Type (Hall, Room, Plate, Spring), ② Size, ③ HF damp, ④ Mix.
+  - Delay: ① Type (Tape, Digital, Ping), ② Mix, ③ Time, ④ Feedback.
+  - Mix is per track, and the faders show it. The other settings are shared by all tracks.
+  - Why shared: Felucca has one reverb, one delay and one chorus for all tracks, because the delay buffer alone takes 128 KB of the ~360 KB pool. Four of each wouldn't fit.
+
 ### Track pages
-S cycles through: Sequence, Chord (melodic tracks only), Feel, Rolls, Env, Compressor, Reverb, Tremolo, Delay, EQ.
+S cycles through: Sequence, Chord (melodic tracks only), Feel, Rolls, Env, Compressor, Tremolo, EQ.
 - **Sequence:**
   - ① lane, ② time signature, ③ length, ④ row.
   - Edit enters note edit mode: ③ moves between steps, ④ sets pitch ±3 octaves.
@@ -74,21 +90,41 @@ S cycles through: Sequence, Chord (melodic tracks only), Feel, Rolls, Env, Compr
 - REC records the moves; holding REC clears them.
 
 ## Firmware plan
-- **Base:** Felucca. It's fully open C, with its own sequencer and DSP, Linux/WSL builds and host tests.
+- **Base:** a fork of Felucca. It's fully open C, with its own sequencer and DSP, Linux/WSL builds and host tests.
 - **Why not fm1_open:** its sequencer and engine are a closed library.
-- **Build:** needs the JieLi Linux toolchain (`tools/get_toolchain.sh`) plus three files from the AC79 SDK. See Felucca's BUILDING.md.
-- **First step, hello world:**
-  1. Change the `"FELUCCA "` string in `firmware/src/editor.c`.
-  2. Run `./build.sh`.
-  3. Install with the browser installer.
-  4. Roll back with M-Vave's M-UPGRADE.
+- **How to stay mergeable with Felucca:**
+  - Felucca builds as one translation unit: `firmware/src/felucca.c` `#include`s every other file.
+  - Put our code in new files (for example `eq_seq.c`, `eq_ui.c`) and swap them in on that include list. Leave Felucca's own files untouched where possible.
+  - Then upstream merges should conflict mostly in `felucca.c` and `core.h`.
+  - Leave `firmware/engines` and `firmware/bsp` untouched. They're separate repos, so hardware fixes (for example new flash chips) come in without merging.
+  - Felucca moves fast: 101 commits and about 9 releases in 8 weeks. Merge release tags about monthly, not every commit.
+  - What we'd replace (the UI, `seq.c`, `project.c`, `song_chain.c`) is where Felucca changes most. Its fixes there won't apply to us.
+  - Felucca's README says third-party forks aren't supported, so expect no help from upstream.
+- **Hello world: done.** The About page title (`firmware/src/ui_menu.c`, `menu_document`) says EQUATOR. It's installed and checked on the device.
+  - To get there: hold Home, turn A to the SYSTEM tab, turn P to ABOUT, press Oct+.
+  - Don't change the `"FELUCCA "` string in `editor.c`. Felucca's web tools check that the device name starts with it (`web/index_pkg.html`).
 - **Port order:**
   1. Screens and controls.
   2. The sequencer.
   3. MIDI clock, per the spec. It follows the clock pulse by pulse, with no drift.
-  4. Our instruments as our own DSP.
+  4. Our instruments as our own DSP. Felucca's engine interface (`firmware/engines/src/felucca_engine.h`) is a clean place to add them. Some could start from its DRUM, PHYS (modal) and FM6 engines.
+- **Limits to plan for:**
+  - Song memory: Felucca's build already uses 62 KB of the 72 KB of RAM. 4 tracks × 16 sequences × 64 steps needs a compact step of about 4 bytes, or a lower cap. Not sized yet.
+  - Freeze, Beat repeat and Tape stop need audio buffers. They'll probably have to share the delay's.
 - **Not done in the prototype:**
   - save/load
   - tremolo locked to the beat
   - flam/drag grace notes before the beat
   - updating the Figma frames to match the prototype
+  - the claude.ai artifact still shows the version before the mixer changes
+- **Deferred:** rework the reverb and delay types and the instruments after studying Felucca's engines and `fx.c`. Ping isn't a real ping-pong yet: the three delay types only differ in tone. Felucca's reverb has Room, Spring and Hall models.
+
+## Building
+- `./build-firmware.sh` builds `Felucca/build/felucca.fwsc`. Arguments go to Felucca's `build.sh`, for example `--release 1.0`.
+- `./build-firmware.sh serve` builds, then serves the installer at http://localhost:8000/webapp/installer/ (Chrome or Edge). It installs our build, not Felucca's release.
+- The build runs in a Debian container (image `equator-fm-build`, made on the first run), because the font step needs libraqm. Homebrew can't install it here: the Command Line Tools are too old for macOS 14.
+- Needs:
+  - Docker Desktop running.
+  - The JieLi toolchain in `~/.jieli/toolchain` (`Felucca/tools/get_toolchain.sh`).
+  - The AC79 SDK in `~/fw-AC79_AIoT_SDK` (the clone command is in `Felucca/BUILDING.md`).
+- Roll back with M-Vave's M-UPGRADE, or the installer's return to the official V15/V16. If the FM-1 won't start at all, recovery needs FM-1-transporter.

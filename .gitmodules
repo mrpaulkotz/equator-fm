@@ -1,6 +1,6 @@
 [submodule "Felucca"]
 	path = Felucca
-	url = https://github.com/hugelton/Felucca.git
+	url = https://github.com/mrpaulkotz/Felucca.git
 [submodule "sloop-fm1"]
 	path = sloop-fm1
 	url = https://github.com/isod89/sloop-fm1.git
