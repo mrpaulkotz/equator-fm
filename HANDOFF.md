@@ -103,6 +103,14 @@ S cycles through: Sequence, Chord (melodic tracks only), Feel, Rolls, Env, Compr
 - **Hello world: done.** The About page title (`firmware/src/ui_menu.c`, `menu_document`) says EQUATOR. It's installed and checked on the device.
   - To get there: hold Home, turn A to the SYSTEM tab, turn P to ABOUT, press Oct+.
   - Don't change the `"FELUCCA "` string in `editor.c`. Felucca's web tools check that the device name starts with it (`web/index_pkg.html`).
+- **Porting the prototype (in progress):**
+  - Our code: `firmware/src/eq_ui.c`. `felucca.c` includes it just before `main.c`, and points the main loop's `ui_input` / `ui_leds` / `ui_draw` at ours. They hand over to Felucca's while its menu is open.
+  - Fonts: `tools/build.py` makes `eq_fonts.h`: Inter Tight at the prototype's sizes (20 titles, 16 body, 13 labels, 11 badges, 20 bold part letters). About 60 KB, so reuse these sizes.
+  - Renders: `./build-firmware.sh screens` builds, then draws our screens on the host (`tests/eq_render.c`, on Felucca's UI test stubs) to `Felucca/build/eq_screens/*.png`.
+  - Our colours are fixed: while we draw, Felucca's palette is set aside (its GREY palette would grey everything).
+  - Buttons: Sel is **SCL**. Holding **GLO**, then letting go, opens Felucca's settings menu; HOME closes it.
+  - Step 1 done and checked on the device: the Song screen, Add block / Change part / New part (Blank, Copy), labels while Home is held, Felucca's menu on GLO.
+- **Flash budget:** the app slot is 581,564 B. The build hides Felucca's CC0 samples (126 KB; its SAMPLE and SLICE engines then play a sine). After step 1 the image is 478,600 B, so about 100 KB is free.
 - **Port order:**
   1. Screens and controls.
   2. The sequencer.
