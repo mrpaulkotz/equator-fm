@@ -110,14 +110,25 @@ S cycles through: Sequence, Chord (melodic tracks only), Feel, Rolls, Env, Compr
   - Our colours are fixed: while we draw, Felucca's palette is set aside (its GREY palette would grey everything).
   - Buttons: Sel is **SCL**. Holding **GLO**, then letting go, opens Felucca's settings menu; HOME closes it.
   - Step 1 done and checked on the device: the Song screen, Add block / Change part / New part (Blank, Copy), labels while Home is held, Felucca's menu on GLO.
-- **Flash budget:** the app slot is 581,564 B. The build hides Felucca's CC0 samples (126 KB; its SAMPLE and SLICE engines then play a sine). After step 1 the image is 478,600 B, so about 100 KB is free.
+  - Step 2 done: the Part screen and the Sequence page (`eq_song.c` holds the song and the sequences).
+    - Oct+ goes Song → Part → Sequence, and Oct− goes back.
+    - The white keys enter steps. On a melodic track a double tap makes a tie. EDIT gives note edit: ③ moves the step, ④ changes the pitch.
+    - SCL held + keys 1–4 mutes tracks.
+    - Memory: 48 sequence slots of 64 steps × 8 B (24 KB, in Felucca's `.pool`).
+  - Step 3 (playback) is built and rendered, but not yet checked on the device. It's in `eq_play.c`.
+    - Felucca's own sequencer is switched off by one hook in `seq.c` (`events_block`, `#ifdef EQUATOR`; `felucca.c` defines it). Ours runs there, in the audio interrupt, once per 32-sample block.
+    - Felucca's four tracks play our four. Its engines and presets stand in for our instruments (the `EQ_SND` table): a variation (A) picks the preset.
+    - PLAY plays the song once from where S put it. A double tap plays it on a loop. On the Sequence page, PLAY loops that part from its start.
+    - Swing is per sequence: it delays the odd steps. Entering a step while stopped plays it.
+    - Not yet: rolls, chords, the per-step level on melodic tracks in the UI, and the LEDs following the playhead.
+- **Flash budget:** the app slot is 581,564 B. The build hides Felucca's CC0 samples (126 KB; its SAMPLE and SLICE engines then play a sine). After step 3 the image is 486,632 B, so about 95 KB is free.
 - **Port order:**
   1. Screens and controls.
   2. The sequencer.
   3. MIDI clock, per the spec. It follows the clock pulse by pulse, with no drift.
   4. Our instruments as our own DSP. Felucca's engine interface (`firmware/engines/src/felucca_engine.h`) is a clean place to add them. Some could start from its DRUM, PHYS (modal) and FM6 engines.
 - **Limits to plan for:**
-  - Song memory: Felucca's build already uses 62 KB of the 72 KB of RAM. 4 tracks × 16 sequences × 64 steps needs a compact step of about 4 bytes, or a lower cap. Not sized yet.
+  - RAM: Felucca's build already uses 62 KB of the 72 KB. Our sequences live in the `.pool` region instead (350 KB of 368 KB used after step 2).
   - Freeze, Beat repeat and Tape stop need audio buffers. They'll probably have to share the delay's.
 - **Not done in the prototype:**
   - save/load

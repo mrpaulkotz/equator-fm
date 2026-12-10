@@ -57,7 +57,7 @@ if [ "$SCREENS" = 1 ]; then
         set -e
         OUT=build/eq_screens
         rm -rf "$OUT" && mkdir -p "$OUT"
-        gcc -O1 -w -DFELUCCA_VERSION=\"eq\" -Ifirmware/hal -Ifirmware/bsp/chip -Ifirmware/bsp/boards/fm1 -Ibuild/gen -Ifirmware/src -Itests -o build/eq_render tests/eq_render.c -lm
+        gcc -O1 -w -DEQUATOR=1 -DFELUCCA_VERSION=\"eq\" -Ifirmware/hal -Ifirmware/bsp/chip -Ifirmware/bsp/boards/fm1 -Ibuild/gen -Ifirmware/src -Itests -o build/eq_render tests/eq_render.c -lm
         ./build/eq_render "$OUT"
         python3 -c "
 import glob, os
