@@ -155,7 +155,16 @@ S cycles through: Sequence, Chord (melodic tracks only), Feel, Rolls, Env, Compr
     - Freeze and Tape stop share Felucca's slicer buffer (`sl_buf`, 32 KB, borrowed for good: 8192 stereo frames at 22.05 kHz). The last one pressed plays. Freeze's slice is capped at about 250 ms (the prototype allows 500). Tape stop keeps the full 0.2–2 s.
     - The recording: up to 256 events (2 KB, `.pool`). Settings and the recording aren't saved yet.
     - RAM: the pool has 9.4 KB spare; the build requires 8 KB. Little room left for buffers.
-- **Flash budget:** the app slot is 581,564 B. The build hides Felucca's CC0 samples (126 KB; its SAMPLE and SLICE engines then play a sine). After step 8 the image is 512,384 B, so about 69 KB is free.
+  - Step 9 (our instruments, part 1) is built and rendered on the host, not yet heard on the device. Felt kit, Mallet, Organ and Percussion are now the prototype's sounds; Pad and Voices are still Felucca stand-ins.
+    - `eq_eng.c` is a new Felucca engine (ENGI_EQ, last in `engines.c` ENGINES, `#ifdef EQUATOR`; `core.h` NENGINES +1, and an entry each in `midi_control.c` MIDI_CC_ENG and `fx.c` ENG_VCOST). Felucca still does voices, the Env page ADSR, level, pan and sends.
+    - The sounds are data: `tools/gen_eq_patches.py` transcribes the prototype's `voice()` (oscillators, noise, glides, the prototype's G and EN envelopes, Web Audio filters) into `build/gen/eq_patches.h`. Edit sounds there, in the prototype's units.
+    - Presets: one per instrument and variation (P_E0 instrument, P_E1 variation), with the prototype's Env defaults. Drum and percussion lanes are notes 36–39.
+    - Velocity follows the prototype's curve, (v/100)^1.5 × 1.25.
+    - The prototype's final 8.5 kHz low-pass is now on our master (`eq_master_fx`, after the compressor).
+    - `./build-firmware.sh screens` also writes every sound to `Felucca/build/eq_sounds/*.wav` (A4 for melodic ones).
+    - Still to do: Pad (Tanpura, Shruti, Ney, Bowed) and Voices (Cricket, Whistle, Cicada, Coqui). They need AM and vibrato LFOs, filter sweeps, a wave-shaper and pitch curves.
+    - CPU per voice is unmeasured on the device; the cost table entry is a guess.
+- **Flash budget:** the app slot is 581,564 B. The build hides Felucca's CC0 samples (126 KB; its SAMPLE and SLICE engines then play a sine). After step 9 the image is 527,868 B, so about 54 KB is free.
 - **Port order:**
   1. Screens and controls.
   2. The sequencer.
