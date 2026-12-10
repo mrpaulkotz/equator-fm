@@ -141,7 +141,14 @@ S cycles through: Sequence, Chord (melodic tracks only), Feel, Rolls, Env, Compr
     - The tremolo is locked to the song position while playing (the prototype's wasn't).
     - Felucca's SPREAD is turned off on our tracks (`eq_sound`), because our effects work on the mono sum.
     - CPU: the biquads use 64-bit multiplies per sample. If all four tracks with every effect on crackle, that's the place to look.
-- **Flash budget:** the app slot is 581,564 B. The build hides Felucca's CC0 samples (126 KB; its SAMPLE and SLICE engines then play a sine). After step 6 the image is 501,380 B, so about 80 KB is free.
+  - Step 7 (the Mixer) is built and rendered, but not yet checked on the device. A HOME tap opens it from the Song screen; from any other screen, a HOME tap goes back to Song. Holding HOME still shows the labels.
+    - White keys 1–5 select channels (5 is Master); the encoders change all the selected ones. Pages (S): Levels & Pan, Filter, Compressor/Limiter, Reverb, Delay.
+    - Level, pan and the two sends write Felucca's own track `P_LEVEL` (dB = (v − 112) / 2), `P_PAN`, `P_REV`, `P_DLY` (`eq_mix_apply`, again after every sound change).
+    - The Reverb and Delay settings write Felucca's globals: `G_RTYPE`, `G_RSIZE`, `G_RDAMP`, `G_DTIME`, `G_DFDBK`, `G_DCOLOR`.
+    - Stand-ins: Plate uses Felucca's Hall. Felucca's delay is mono, so Tape, Digital and Ping are only its tone colour (dark, bright, between). Felucca has no 1/4T or 1/2T delay time, so those two are left out of our list.
+    - The Filter page (one knob, low-pass ↔ high-pass, Q 0.9) and the Compressor/Limiter (the prototype's one knob, up to 20:1) are ours, in `eq_fx.c`, on each track after its page effects. The Master channel's level, pan, filter and compressor are in `eq_master_fx`: a third hook, in `fx.c mix_block`, before Felucca's MASTER and limiter.
+    - Meters: the tracks' come from Felucca's `t->peak` (read and cleared each drawing), the Master's from ours. The screen redraws 20 times a second while playing.
+- **Flash budget:** the app slot is 581,564 B. The build hides Felucca's CC0 samples (126 KB; its SAMPLE and SLICE engines then play a sine). After step 7 the image is 505,300 B, so about 76 KB is free.
 - **Port order:**
   1. Screens and controls.
   2. The sequencer.
