@@ -56,10 +56,10 @@ Custom GPL-3.0 groovebox firmware for the M-Vave FM-1, designed in Figma and ref
 - Holding Home shows labels.
 
 ### Mixer
-- S cycles through: Levels & Pan, Filter, Compressor/Limiter, Reverb, Delay.
+- S cycles through: Levels & Pan, Compressor/Limiter, Reverb, Delay. (No Filter page: the DJ filter performance effect does that.)
 - White keys 1–5 select channels: 1–4 are the tracks, 5 is Master. More than one can be selected, and turning an encoder changes all of them. One channel always stays selected.
 - The selected channels show at the top right.
-- On Levels & Pan, Filter and Compressor/Limiter, ① does nothing.
+- On Levels & Pan and Compressor/Limiter, ① does nothing.
 - **Reverb and Delay:** there's one reverb and one delay for the song. Each track sends to them after its fader, and they return before the performance FX. Master has no send, so key 5 is off on these pages.
   - Reverb: ① Type (Hall, Room, Plate, Spring), ② Size, ③ HF damp, ④ Mix.
   - Delay: ① Type (Tape, Digital, Ping), ② Mix, ③ Time, ④ Feedback.
@@ -86,8 +86,9 @@ S cycles through: Sequence, Chord (melodic tracks only), Feel, Rolls, Env, Compr
 - Voices (Cricket, Whistle, Cicada, Coqui)
 
 ### Performance FX
-- Press FX, then hold white keys. Up to 11 effects can be held at once.
-- REC records the moves; holding REC clears them.
+- Press FX, then hold white keys 1–12; several at once. ① sets the last one pressed. FX or Oct− goes back.
+- The 12: Tape stop, Beat repeat, Echo throw, Wash, Wobble, Radio, Drop, DJ filter, Tremolo, Half time, Freeze, Transpose.
+- A REC tap arms recording (a dot top right: pale when stopped, red while recording). While the song plays (not a part on its own), presses, lets-go and ① turns are stored at song steps and played back later. Holding REC asks to clear them (Oct+ clears, Oct− cancels).
 
 ## Firmware plan
 - **Base:** a fork of Felucca. It's fully open C, with its own sequencer and DSP, Linux/WSL builds and host tests.
@@ -142,13 +143,19 @@ S cycles through: Sequence, Chord (melodic tracks only), Feel, Rolls, Env, Compr
     - Felucca's SPREAD is turned off on our tracks (`eq_sound`), because our effects work on the mono sum.
     - CPU: the biquads use 64-bit multiplies per sample. If all four tracks with every effect on crackle, that's the place to look.
   - Step 7 (the Mixer) is built and rendered, but not yet checked on the device. A HOME tap opens it from the Song screen; from any other screen, a HOME tap goes back to Song. Holding HOME still shows the labels.
-    - White keys 1–5 select channels (5 is Master); the encoders change all the selected ones. Pages (S): Levels & Pan, Filter, Compressor/Limiter, Reverb, Delay.
+    - White keys 1–5 select channels (5 is Master); the encoders change all the selected ones. Pages (S): Levels & Pan, Compressor/Limiter, Reverb, Delay (Filter was removed in step 8).
     - Level, pan and the two sends write Felucca's own track `P_LEVEL` (dB = (v − 112) / 2), `P_PAN`, `P_REV`, `P_DLY` (`eq_mix_apply`, again after every sound change).
     - The Reverb and Delay settings write Felucca's globals: `G_RTYPE`, `G_RSIZE`, `G_RDAMP`, `G_DTIME`, `G_DFDBK`, `G_DCOLOR`.
     - Stand-ins: Plate uses Felucca's Hall. Felucca's delay is mono, so Tape, Digital and Ping are only its tone colour (dark, bright, between). Felucca has no 1/4T or 1/2T delay time, so those two are left out of our list.
     - The Filter page (one knob, low-pass ↔ high-pass, Q 0.9) and the Compressor/Limiter (the prototype's one knob, up to 20:1) are ours, in `eq_fx.c`, on each track after its page effects. The Master channel's level, pan, filter and compressor are in `eq_master_fx`: a third hook, in `fx.c mix_block`, before Felucca's MASTER and limiter.
     - Meters: the tracks' come from Felucca's `t->peak` (read and cleared each drawing), the Master's from ours. The screen redraws 20 times a second while playing.
-- **Flash budget:** the app slot is 581,564 B. The build hides Felucca's CC0 samples (126 KB; its SAMPLE and SLICE engines then play a sine). After step 7 the image is 505,300 B, so about 76 KB is free.
+  - Step 8 (performance FX) is built and rendered, but not yet checked on the device. `eq_pfx.c`; the Mixer's Filter page is gone (the DJ filter replaces it).
+    - Ours, on the master (`eq_pfx_master`, called from `eq_master_fx`, before the Master's pan, level and compressor): Wobble, Radio, DJ filter (Q 2.5, `EQ_BQ_DJ`), Tremolo, Freeze, Tape stop. In the sequencer (`eq_play.c`): Beat repeat, Drop, Half time, Transpose.
+    - Felucca stand-ins: Echo throw is Felucca's ECHO THROW (all delay sends full, feedback at least 0.7, higher with the setting); Wash is its REV THROW (all reverb sends full, size at least the setting) with the dry sound ducked as in the prototype. Our `fx.c` master hook now runs before Felucca's FX-layer path so this works.
+    - Freeze and Tape stop share Felucca's slicer buffer (`sl_buf`, 32 KB, borrowed for good: 8192 stereo frames at 22.05 kHz). The last one pressed plays. Freeze's slice is capped at about 250 ms (the prototype allows 500). Tape stop keeps the full 0.2–2 s.
+    - The recording: up to 256 events (2 KB, `.pool`). Settings and the recording aren't saved yet.
+    - RAM: the pool has 9.4 KB spare; the build requires 8 KB. Little room left for buffers.
+- **Flash budget:** the app slot is 581,564 B. The build hides Felucca's CC0 samples (126 KB; its SAMPLE and SLICE engines then play a sine). After step 8 the image is 512,384 B, so about 69 KB is free.
 - **Port order:**
   1. Screens and controls.
   2. The sequencer.
