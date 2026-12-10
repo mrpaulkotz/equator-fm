@@ -120,13 +120,19 @@ S cycles through: Sequence, Chord (melodic tracks only), Feel, Rolls, Env, Compr
     - Felucca's four tracks play our four. Its engines and presets stand in for our instruments (the `EQ_SND` table): a variation (A) picks the preset.
     - PLAY plays the song once from where S put it. A double tap plays it on a loop. On the Sequence page, PLAY loops that part from its start.
     - Swing is per sequence: it delays the odd steps. Entering a step while stopped plays it.
-    - Not yet: chords, and the LEDs following the playhead.
+    - Not yet: the LEDs following the playhead.
   - Step 4 (track pages) is built and rendered, but not yet checked on the device. S on the Sequence page goes through Sequence, Feel, Rolls and Env.
     - Feel: ① lane, ② swing, ③ step, ④ Ghost/Neutral/Accent. Rolls: ① lane, ② roll time, ③ step, ④ roll. On both, a white key picks the step.
     - Rolls play from a small per-track queue in `eq_play.c`, so a long roll carries on over the next steps.
     - Env sets Felucca's own ADSR on the track (`P_ATK`, `P_DEC`, `P_REL`, `P_SUS`). A preset change resets it. Felucca's DRUM engine shapes its own hits, so Env may do little on the kits.
-    - Not yet: the Chord, Comp, Tremolo and EQ pages.
-- **Flash budget:** the app slot is 581,564 B. The build hides Felucca's CC0 samples (126 KB; its SAMPLE and SLICE engines then play a sine). After step 4 the image is 490,764 B, so about 90 KB is free.
+    - Not yet: the Comp, Tremolo and EQ pages.
+  - Step 5 (Chord page) is built and rendered, but not yet checked on the device. It sits between Sequence and Feel, on melodic tracks only.
+    - ① shows the key (grey badge: not changed here), ② the step's note, ③ moves the step, ④ picks the chord: Single, Auto, then the prototype's 22.
+    - Auto fits the key the part's other tracks are in. That's the prototype's key detection (Krumhansl-Kessler) in integer maths, in `eq_song.c`. It agrees with the prototype's floating-point version on 19,993 of 20,000 random note sets; the rest are near-ties.
+    - The UI works the keys out again after every input (`eq_keys`). The player only looks them up, so the audio interrupt stays cheap.
+    - Rolls play every note of a chord. Strum spreads the notes 30 ms apart, scaled by the roll time. A chord is quieter by its size (n^-1/3), as in the prototype.
+    - `m7♭5` is spelled `m7b5`: the font has no ♭.
+- **Flash budget:** the app slot is 581,564 B. The build hides Felucca's CC0 samples (126 KB; its SAMPLE and SLICE engines then play a sine). After step 5 the image is 492,544 B, so about 89 KB is free.
 - **Port order:**
   1. Screens and controls.
   2. The sequencer.
