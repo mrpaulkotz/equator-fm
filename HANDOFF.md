@@ -125,14 +125,23 @@ S cycles through: Sequence, Chord (melodic tracks only), Feel, Rolls, Env, Compr
     - Feel: ① lane, ② swing, ③ step, ④ Ghost/Neutral/Accent. Rolls: ① lane, ② roll time, ③ step, ④ roll. On both, a white key picks the step.
     - Rolls play from a small per-track queue in `eq_play.c`, so a long roll carries on over the next steps.
     - Env sets Felucca's own ADSR on the track (`P_ATK`, `P_DEC`, `P_REL`, `P_SUS`). A preset change resets it. Felucca's DRUM engine shapes its own hits, so Env may do little on the kits.
-    - Not yet: the Comp, Tremolo and EQ pages.
   - Step 5 (Chord page) is built and rendered, but not yet checked on the device. It sits between Sequence and Feel, on melodic tracks only.
     - ① shows the key (grey badge: not changed here), ② the step's note, ③ moves the step, ④ picks the chord: Single, Auto, then the prototype's 22.
     - Auto fits the key the part's other tracks are in. That's the prototype's key detection (Krumhansl-Kessler) in integer maths, in `eq_song.c`. It agrees with the prototype's floating-point version on 19,993 of 20,000 random note sets; the rest are near-ties.
     - The UI works the keys out again after every input (`eq_keys`). The player only looks them up, so the audio interrupt stays cheap.
     - Rolls play every note of a chord. Strum spreads the notes 30 ms apart, scaled by the roll time. A chord is quieter by its size (n^-1/3), as in the prototype.
     - `m7♭5` is spelled `m7b5`: the font has no ♭.
-- **Flash budget:** the app slot is 581,564 B. The build hides Felucca's CC0 samples (126 KB; its SAMPLE and SLICE engines then play a sine). After step 5 the image is 492,544 B, so about 89 KB is free.
+  - Step 6 (Comp, Tremolo and EQ pages) is built and checked on the host, but not yet on the device. It's in `eq_fx.c`.
+    - One more hook, in Felucca's `fx.c` (`mix_part`, `#ifdef EQUATOR`): after its DIST, INSERT and SLICER, before its level, pan and sends.
+    - The chain is the prototype's: compressor → saturation → make-up → low shelf 200 Hz → mid peak (Q 1, 8 frequencies) → high shelf 5 kHz → tremolo. Each stage costs nothing while it's at rest.
+    - The settings are per track, in `eqs.fx` (`eq_song.c`).
+    - There's no maths library in the firmware, and no 64-bit divide (`__udivdi3`). So `tools/gen_eq_tables.py` (run by `build.py`) makes the EQ biquads (Q28, Web Audio's formulas, one per gain step), plus sine, tanh, log2 and exp2 tables.
+    - Measured on the host (`./build-firmware.sh screens` prints these): the EQ is within 0.2 dB of its design, tremolo 100% square gives −3 dB, and compressor 100 brings an 18 dB spread down to about 2 dB.
+    - The compressor works out its gain once per 32-sample block and ramps it across the block. Its make-up gain targets about +4 dB × Amount at typical levels; tune this by ear.
+    - The tremolo is locked to the song position while playing (the prototype's wasn't).
+    - Felucca's SPREAD is turned off on our tracks (`eq_sound`), because our effects work on the mono sum.
+    - CPU: the biquads use 64-bit multiplies per sample. If all four tracks with every effect on crackle, that's the place to look.
+- **Flash budget:** the app slot is 581,564 B. The build hides Felucca's CC0 samples (126 KB; its SAMPLE and SLICE engines then play a sine). After step 6 the image is 501,380 B, so about 80 KB is free.
 - **Port order:**
   1. Screens and controls.
   2. The sequencer.
