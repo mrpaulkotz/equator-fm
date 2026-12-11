@@ -45,8 +45,8 @@ Custom GPL-3.0 groovebox firmware for the M-Vave FM-1, designed in Figma and ref
 - **Play:** a single tap plays the song once; a double tap plays it on a loop, with a loop icon. On the sequence screen, Play loops the part only.
 
 ### Song screen
-- S jogs by bar. ① is BPM, ② the time signature, ③ the block, ④ the part.
-- ④ continues past the parts:
+- S jogs by bar. ① is BPM, ② the time signature, ③ the block's part, ④ the block (past the last: Add block).
+- ③ continues past the parts:
   - "+" is New part.
   - "−" is Remove block.
   - Oct+ confirms; Oct− cancels.
@@ -57,7 +57,7 @@ Custom GPL-3.0 groovebox firmware for the M-Vave FM-1, designed in Figma and ref
 
 ### Mixer
 - S cycles through: Levels & Pan, Compressor/Limiter, Reverb, Delay. (No Filter page: the DJ filter performance effect does that.)
-- White keys 1–5 select channels: 1–4 are the tracks, 5 is Master. More than one can be selected, and turning an encoder changes all of them. One channel always stays selected.
+- White keys 1–5 select channels: 1–4 are the tracks, 5 is Master. A tap selects that channel alone; a double tap (within 320 ms) adds it to the ones selected before. Turning an encoder changes all the selected channels.
 - The selected channels show at the top right.
 - On Levels & Pan and Compressor/Limiter, ① does nothing.
 - **Reverb and Delay:** there's one reverb and one delay for the song. Each track sends to them after its fader, and they return before the performance FX. Master has no send, so key 5 is off on these pages.
@@ -66,16 +66,23 @@ Custom GPL-3.0 groovebox firmware for the M-Vave FM-1, designed in Figma and ref
   - Mix is per track, and the faders show it. The other settings are shared by all tracks.
   - Why shared: Felucca has one reverb, one delay and one chorus for all tracks, because the delay buffer alone takes 128 KB of the ~360 KB pool. Four of each wouldn't fit.
 
+### Part screen
+- ① and ② do nothing. ③ the part's length in bars, ④ the track. P and A change the selected track's instrument.
+
 ### Track pages
-S cycles through: Sequence, Chord (melodic tracks only), Feel, Rolls, Env, Compressor, Tremolo, EQ.
+S cycles through: Instrument, Sequence, Chord (melodic tracks only), Feel, Rolls, Tremolo, Drive, Compressor, EQ. Entering a track opens Sequence. On the track pages, ENV jumps to Instrument, SEQ to Sequence and FX to Tremolo (FX opens the performance FX from every other screen). Holding GLO and turning S switches track and keeps the page (Chord falls back to Sequence on a drum track); letting go of GLO after that doesn't open Felucca's menu.
+The effects run in page order, each on what the pages before it made: instrument → Tremolo → Drive → Compressor → EQ, then the Mixer's compressor.
+- **Instrument:** P instrument, A variation (only here and on the Part screen). ① attack, ② decay, ③ release, ④ sustain.
 - **Sequence:**
-  - ① lane, ② time signature, ③ length, ④ row.
-  - Edit enters note edit mode: ③ moves between steps, ④ sets pitch ±3 octaves.
+  - ① time signature, ② lane, ③ length, ④ row.
+  - Edit enters note edit mode: ④ moves between steps, ③ sets pitch ±3 octaves.
   - Double-tapping a white key makes a tie.
-- **Chord:** 24 chords, plus Auto, which uses key detection.
-- **Feel:** ② swing per sequence; ④ Accent/Neutral/Ghost.
-- **Rolls:** Ratchet, Bubble, Flam, Drag, Buzz, Bounce, Swell and Strum. Time runs from ½ step to 4 steps, and a long roll plays over the following steps.
-- **Compressor:** one knob.
+- **Chord:** ① key and ② note shown only, ③ the chord, ④ the step. 24 chords, plus Auto, which uses key detection.
+- **Feel:** ① swing per sequence, ② lane, ③ Accent/Neutral/Ghost, ④ step.
+- **Rolls:** ① lane, ② roll time, ③ roll, ④ step. Ratchet, Bubble, Flam, Drag, Buzz, Bounce, Swell and Strum. Time runs from ½ step to 4 steps, and a long roll plays over the following steps.
+- **Tremolo:** ① shape, ② time, ③ amount (50% by default), ④ on/off.
+- **Drive:** ④ amount. EQUATOR's own (not in the prototype): tanh(k·x), k = 1 + 9 × amount, scaled so a voice at a quarter of full scale keeps its level. Quieter sounds come up (+7 dB at 100), loud ones round off.
+- **Compressor:** ④ amount.
 
 ### Instruments (P), with 4 variations each (A)
 - Felt kit
@@ -134,7 +141,7 @@ S cycles through: Sequence, Chord (melodic tracks only), Feel, Rolls, Env, Compr
     - `m7♭5` is spelled `m7b5`: the font has no ♭.
   - Step 6 (Comp, Tremolo and EQ pages) is built and checked on the host, but not yet on the device. It's in `eq_fx.c`.
     - One more hook, in Felucca's `fx.c` (`mix_part`, `#ifdef EQUATOR`): after its DIST, INSERT and SLICER, before its level, pan and sends.
-    - The chain is the prototype's: compressor → saturation → make-up → low shelf 200 Hz → mid peak (Q 1, 8 frequencies) → high shelf 5 kHz → tremolo. Each stage costs nothing while it's at rest.
+    - The chain was the prototype's (compressor → EQ → tremolo). Since the rework it follows the page order: tremolo → drive → compressor (with its saturation and make-up) → low shelf 200 Hz → mid peak (Q 1, 8 frequencies) → high shelf 5 kHz. Each stage costs nothing while it's at rest.
     - The settings are per track, in `eqs.fx` (`eq_song.c`).
     - There's no maths library in the firmware, and no 64-bit divide (`__udivdi3`). So `tools/gen_eq_tables.py` (run by `build.py`) makes the EQ biquads (Q28, Web Audio's formulas, one per gain step), plus sine, tanh, log2 and exp2 tables.
     - Measured on the host (`./build-firmware.sh screens` prints these): the EQ is within 0.2 dB of its design, tremolo 100% square gives −3 dB, and compressor 100 brings an 18 dB spread down to about 2 dB.
@@ -164,7 +171,11 @@ S cycles through: Sequence, Chord (melodic tracks only), Feel, Rolls, Env, Compr
     - `./build-firmware.sh screens` also writes every sound to `Felucca/build/eq_sounds/*.wav` (A4 for melodic ones).
     - Still to do: Pad (Tanpura, Shruti, Ney, Bowed) and Voices (Cricket, Whistle, Cicada, Coqui). They need AM and vibrato LFOs, filter sweeps, a wave-shaper and pitch curves.
     - CPU per voice is unmeasured on the device; the cost table entry is a guess.
-- **Flash budget:** the app slot is 581,564 B. The build hides Felucca's CC0 samples (126 KB; its SAMPLE and SLICE engines then play a sine). After step 9 the image is 527,868 B, so about 54 KB is free.
+  - Usability rework (from using the device) is built and rendered on the host, not yet checked on the device. The controls are as described under Song screen, Part screen, Mixer and Track pages above.
+    - The Env page became Instrument, the first track page. P and A work only there and on the Part screen, so the other pages lose the P/A row and the step grid moved up.
+    - Tremolo has an on/off switch now (`FX_TON`) and starts at 50%. Drive is new (`FX_DRV`, `eq_drive` in `eq_fx.c`).
+    - Host checks: tremolo switched off is 0 dB; Drive 100 lifts a quiet sine by 7.3 dB and keeps a quarter-scale one within 1.7 dB; the Mixer's tap / double tap gives tracks 1, 2 and M.
+- **Flash budget:** the app slot is 581,564 B. The build hides Felucca's CC0 samples (126 KB; its SAMPLE and SLICE engines then play a sine). After the track page rework the image is 528,600 B, so about 52 KB is free.
 - **Port order:**
   1. Screens and controls.
   2. The sequencer.
