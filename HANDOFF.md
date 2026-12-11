@@ -77,6 +77,13 @@ The effects run in page order, each on what the pages before it made: instrument
   - ① time signature, ② lane, ③ length, ④ row.
   - Edit enters note edit mode: ④ moves between steps, ③ sets pitch ±3 octaves.
   - Double-tapping a white key makes a tie.
+  - **Realtime recording:** on the Sequence page, a REC tap arms it (pale dot; red while recording). Leaving the page or the screen disarms it. Everywhere else REC still arms the performance FX recording.
+    - While armed, the keys play the track instead of toggling steps: melodic tracks at the keys' own pitch (F3–G5, black keys too), drums on white keys 1–4 (the lanes). Stopped, they just play.
+    - PLAY gives a bar's count-in ("Count-in n" top right, no playhead), then loops the part and records. Arming while it plays records at once.
+    - Hits snap to the nearest step. One past a step's middle goes on the next step, which then doesn't play it a second time. Overdub: drum hits are added (an existing hit keeps its feel); a melodic note replaces the step's note, and holding it writes ties. Neutral level (the keys have no velocity).
+    - The click: 1.5 kHz on the bar, 1 kHz on the song's beats, added after the master effects and the meters, while recording and during the count-in.
+    - GLO + S changes track and keeps recording, on the new track.
+    - In `eq_play.c` (`eqr`: a 16-event key queue from the UI, played and recorded in the audio interrupt; `eqk`: the click, rendered in `eq_master_fx`).
 - **Chord:** ① key and ② note shown only, ③ the chord, ④ the step. 24 chords, plus Auto, which uses key detection.
 - **Feel:** ① swing per sequence, ② lane, ③ Accent/Neutral/Ghost, ④ step.
 - **Rolls:** ① lane, ② roll time, ③ roll, ④ step. Ratchet, Bubble, Flam, Drag, Buzz, Bounce, Swell and Strum. Time runs from ½ step to 4 steps, and a long roll plays over the following steps.
