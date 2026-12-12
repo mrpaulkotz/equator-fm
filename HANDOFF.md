@@ -55,6 +55,15 @@ Custom GPL-3.0 groovebox firmware for the M-Vave FM-1, designed in Figma and ref
 - Home toggles between Song and the Mixer.
 - Holding Home shows labels.
 
+### Saving (core only; the flow will be revisited)
+- 8 song slots. A SAVE tap saves the song into its slot ("Saved to slot n"). Holding SAVE (0.6 s) opens the Songs list: S picks a slot, OCT+ loads it (an empty slot: a new song in it), a SAVE tap saves into it, OCT− goes back. The song saved last loads at power-on.
+- `eq_save.c`: 9 areas of 7 sectors (28 KB, the largest possible song) for 8 slots. A save writes into the area no slot holds and commits with its header last, so a power cut mid-save keeps the old copy. At power-on the newest valid copy of each slot wins.
+- Saved: the song (`eqs`: name, time signature, blocks, parts, instruments, track effects, Mixer, mutes), the tempo, each track's envelope, the sequence headers, each sequence's steps up to its length, the performance FX recording. A song is named "Song n" after its slot when saved.
+- Where: Felucca's user-sample slots (0xA0000..0xD7FFF, 8 areas) and its project slots (0x97000..0x9DFFF, the 9th). In the EQUATOR build the web editor's sample uploads are refused (`editor.c`) and Felucca project saves are refused (`storage.c` `st_save_to`), so nothing else writes there.
+- Saving and loading stop playback. Erasing the 7 sectors silences the audio for about 0.3 s.
+- Host checks: a save/load round trip restores everything exactly (FX recording included); 10 saves of one slot rotate through the areas; all 8 slots fill; a torn newest copy falls back to the older one; power-on loads the slot saved last.
+- Not yet: renaming songs, deleting a slot, an unsaved-changes warning before loading.
+
 ### Mixer
 - S cycles through: Levels & Pan, Compressor/Limiter, Reverb, Delay. (No Filter page: the DJ filter performance effect does that.)
 - White keys 1–5 select channels: 1–4 are the tracks, 5 is Master. A tap selects that channel alone; a double tap (within 320 ms) adds it to the ones selected before. Turning an encoder changes all the selected channels.
