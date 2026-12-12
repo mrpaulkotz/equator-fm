@@ -62,16 +62,19 @@ Custom GPL-3.0 groovebox firmware for the M-Vave FM-1, designed in Figma and ref
 - Where: Felucca's user-sample slots (0xA0000..0xD7FFF, 8 areas) and its project slots (0x97000..0x9DFFF, the 9th). In the EQUATOR build the web editor's sample uploads are refused (`editor.c`) and Felucca project saves are refused (`storage.c` `st_save_to`), so nothing else writes there.
 - Saving and loading stop playback. Erasing the 7 sectors silences the audio for about 0.3 s.
 - Host checks: a save/load round trip restores everything exactly (FX recording included); 10 saves of one slot rotate through the areas; all 8 slots fill; a torn newest copy falls back to the older one; power-on loads the slot saved last.
+- Format version `EQF_VER` 2 (the Track FX and Mixer EQ changed `eqs`). Songs saved by an earlier build read as empty slots.
 - Not yet: renaming songs, deleting a slot, an unsaved-changes warning before loading.
 
 ### Mixer
-- S cycles through: Levels & Pan, Compressor/Limiter, Reverb, Delay. (No Filter page: the DJ filter performance effect does that.)
+- S cycles through: Levels & Pan, Reverb, Delay, Compressor/Limiter, EQ. (No Filter page: the DJ filter performance effect does that.)
 - White keys 1–5 select channels: 1–4 are the tracks, 5 is Master. A tap selects that channel alone; a double tap (within 320 ms) adds it to the ones selected before. Turning an encoder changes all the selected channels.
 - The selected channels show at the top right.
-- On Levels & Pan and Compressor/Limiter, ① does nothing.
+- **Levels & Pan:** ③ pan, ④ level. ① and ② do nothing.
+- **Compressor/Limiter:** ④ amount. The Master's compressor comes after the reverb and delay returns and the performance FX (`eq_master_fx`: the wet is summed in `eq_pfx_master` first), so it compresses them too. A track's compressor comes before its sends: the reverb and delay are shared, so they can't sit after one track's compressor.
+- **EQ:** ① low gain, ② mid gain, ③ mid freq (200 Hz–5 kHz), ④ high gain, ±12 dB. On every channel, Master included (`eqs.eq[5][4]`; tracks in `eq_track_fx` after the compressor, Master in `eq_master_fx` after its compressor). With several channels selected, a turn starts from the leftmost one's value and sets them all to it. The strips show low/mid/high as bars around a zero line.
 - **Reverb and Delay:** there's one reverb and one delay for the song. Each track sends to them after its fader, and they return before the performance FX. Master has no send, so key 5 is off on these pages.
-  - Reverb: ① Type (Hall, Room, Plate, Spring), ② Size, ③ HF damp, ④ Mix.
-  - Delay: ① Type (Tape, Digital, Ping), ② Mix, ③ Time, ④ Feedback.
+  - Reverb: ① Type (Hall, Room, Plate, Spring), ② Size, ③ HF damp, ④ Mix. HF damp is a low-pass inside the reverb's feedback loop in all of Felucca's models (Room: the comb filters' damping; Spring: 9 kHz down to 1.3 kHz; Hall: `HL_KD`), so higher values make the highs die away faster.
+  - Delay: ① Type (Tape, Digital, Ping), ② Time, ③ Feedback, ④ Mix.
   - Mix is per track, and the faders show it. The other settings are shared by all tracks.
   - Why shared: Felucca has one reverb, one delay and one chorus for all tracks, because the delay buffer alone takes 128 KB of the ~360 KB pool. Four of each wouldn't fit.
 
@@ -79,14 +82,14 @@ Custom GPL-3.0 groovebox firmware for the M-Vave FM-1, designed in Figma and ref
 - ① and ② do nothing. ③ the part's length in bars, ④ the track. P and A change the selected track's instrument.
 
 ### Track pages
-S cycles through: Instrument, Sequence, Chord (melodic tracks only), Feel, Rolls, Tremolo, Drive, Compressor, EQ. Entering a track opens Sequence. On the track pages, ENV jumps to Instrument, SEQ to Sequence and FX to Tremolo (FX opens the performance FX from every other screen). Holding GLO and turning S switches track and keeps the page (Chord falls back to Sequence on a drum track); letting go of GLO after that doesn't open Felucca's menu.
+S cycles through: Instrument, Sequence, Chord (melodic tracks only), Feel, Rolls, Track FX 1, Track FX 2. Entering a track (OCT+ from the Part screen) opens Instrument. On the track pages, ENV jumps to Instrument, SEQ to Sequence and FX to Track FX 1 (FX opens the performance FX from every other screen). Holding GLO and turning S switches track and keeps the page (Chord falls back to Sequence on a drum track); letting go of GLO after that doesn't open Felucca's menu.
 Holding REC (0.6 s) on any track page asks "Clear what?": S picks, OCT+ clears, OCT− cancels (everywhere else, holding REC still asks to clear the performance FX recording). `eq_clear` in `eq_ui.c`.
 - Sequence: this track's steps in this part (its length stays). A sequence used by more than one part clears in all of them, as it's the same sequence.
-- Track: its sequences in every part, its Tremolo, Drive, Compressor and EQ back to new (`eq_fx_default`), and its envelope back to the preset's. Instrument and Mixer stay.
+- Track: its sequences in every part, its Track FX 1 and 2 back to new (Tremolo and Drive, both off; `eq_fx_default`), and its envelope back to the preset's. Instrument and Mixer stay.
 - Part: every track's sequence in this part.
 - Song: every sequence, and every track's effects and envelope. Blocks, parts, instruments, the Mixer and the tempo stay.
 
-The effects run in page order, each on what the pages before it made: instrument → Tremolo → Drive → Compressor → EQ, then the Mixer's compressor.
+The effects run in page order, each on what the pages before it made: instrument → Track FX 1 → Track FX 2, then the Mixer's compressor and EQ.
 - **Instrument:** P instrument, A variation (only here and on the Part screen). P goes Felt kit, Percussion, Mallet, Organ, Pad, Voices: the melodic ones together, so moving between them never passes a drum kit.
   - Melodic ↔ drum converts the steps (`eq_set_inst`, `eq_to_drums`, `eq_to_melodic` in `eq_song.c`) and keeps the other kind's data, so going back restores it.
     - Melodic → drum: each note goes to a lane by pitch. The sequence's pitches, low to high, are spread over the lanes in `EQ_LANE_UP` order (kick, snare, rim, hat; conga lo, conga hi, guiro, shaker). The whole melodic step (note, level, roll, roll time, chord: 21 bits) is kept in bits 9–15 of the four lanes. Every lane write keeps those bits (`EQ_KEEP`).
@@ -95,7 +98,7 @@ The effects run in page order, each on what the pages before it made: instrument
     - Host checks: Organ → Felt kit (one hit removed, one added) → Organ restores everything else exactly; repeated round trips are byte-identical. ① attack, ② decay, ③ release, ④ sustain.
 - **Sequence:**
   - ① time signature, ② lane, ③ length, ④ row.
-  - Edit enters note edit mode: ④ moves between steps, ③ sets pitch ±3 octaves.
+  - OCT+ goes down from the row into its steps (note edit, melodic tracks): ④ moves between steps, ③ sets pitch ±3 octaves. OCT− goes back up to the row; OCT− again leaves to the Part screen. EDIT does nothing on track pages now.
   - Double-tapping a white key makes a tie.
   - **Realtime recording:** on the Sequence page, a REC tap arms it (pale dot; red while recording). Leaving the page or the screen disarms it. Everywhere else REC still arms the performance FX recording.
     - While armed, the keys play the track instead of toggling steps: melodic tracks at the keys' own pitch (F3–G5, black keys too), drums on white keys 1–4 (the lanes). Stopped, they just play.
@@ -107,9 +110,12 @@ The effects run in page order, each on what the pages before it made: instrument
 - **Chord:** ① key and ② note shown only, ③ the chord, ④ the step. 24 chords, plus Auto, which uses key detection.
 - **Feel:** ① swing per sequence, ② lane, ③ Accent/Neutral/Ghost, ④ step.
 - **Rolls:** ① lane, ② roll time, ③ roll, ④ step. Ratchet, Bubble, Flam, Drag, Buzz, Bounce, Swell and Strum. Time runs from ½ step to 4 steps, and a long roll plays over the following steps.
-- **Tremolo:** ① shape, ② time, ③ amount (50% by default), ④ on/off.
-- **Drive:** ④ amount. EQUATOR's own (not in the prototype): tanh(k·x), k = 1 + 9 × amount, scaled so a voice at a quarter of full scale keeps its level. Quieter sounds come up (+7 dB at 100), loud ones round off.
-- **Compressor:** ④ amount.
+- **Track FX 1 and 2:** P picks the effect for the slot (Tremolo, Drive, Phaser, Chorus); new tracks have Tremolo in 1 and Drive in 2, both off. Each slot keeps settings for all four effects (`eqs.tfx`, `eqs.tfp[track][slot][effect][4]`), so flipping P and back loses nothing. A slot runs only when on and its amount is above 0.
+  - **Tremolo:** ① shape, ② time, ③ amount (50% by default), ④ on/off.
+  - **Drive:** ③ amount, ④ on/off. EQUATOR's own (not in the prototype): tanh(k·x), k = 1 + 9 × amount, scaled so a voice at a quarter of full scale keeps its level. Quieter sounds come up (+7 dB at 100), loud ones round off.
+  - **Phaser:** ① feedback (90 = 0.7), ② rate (0.1–5 Hz), ③ amount (100 = half dry, half swept: the deepest notches), ④ on/off. Four all-passes swept 200 Hz–2 kHz.
+  - **Chorus:** ① depth, ② rate (0.1–5 Hz), ③ amount (100 = half each), ④ on/off. A line read 2–10 ms back, swung by a sine. One chorus line per track (`eq_chl`, 1 KB each), so if both slots are Chorus only the first runs.
+  - The track Compressor and EQ pages are gone: the Mixer's compressor does the same job, and the EQ moved to the Mixer.
 
 ### Instruments (P), with 4 variations each (A)
 - Felt kit
@@ -143,7 +149,9 @@ The effects run in page order, each on what the pages before it made: instrument
   - Fonts: `tools/build.py` makes `eq_fonts.h`: Inter Tight at the prototype's sizes (20 titles, 16 body, 13 labels, 11 badges, 20 bold part letters). About 60 KB, so reuse these sizes.
   - Renders: `./build-firmware.sh screens` builds, then draws our screens on the host (`tests/eq_render.c`, on Felucca's UI test stubs) to `Felucca/build/eq_screens/*.png`.
   - Our colours are fixed: while we draw, Felucca's palette is set aside (its GREY palette would grey everything).
-  - Buttons: Sel is **SCL**. Holding **GLO**, then letting go, opens Felucca's settings menu; HOME closes it.
+  - Buttons: Sel is **SCL**. A **GLO** tap opens Felucca's settings menu (not after GLO + S); HOME closes it.
+  - Settings, EQUATOR build only: DISPLAY hides STYLE, LARGE and ANIM (`MI_HIDDEN` in `menu_items.c`; `mtab_row` / `mtab_pos` step over them). LEDS gains TEXT LO and TEXT HI: the 14 buttons glow, the keys don't. They are stored as DIM LO / DIM HI with `ui_leds_inv` 3 / 4 (Felucca reads that byte only in INV, so no new settings byte). `eq_leds` now follows LEDS: DIM LO/HI glow buttons and keys, TEXT LO/HI buttons only, OFF and the INV modes nothing.
+  - SCOPE (OUT/MIX: whether Felucca's oscilloscope shows the signal after or before its MASTER) and HOME (SCOPE/TRACKS/LEVELS: what Felucca's HOME screen shows) do nothing in EQUATOR, which draws its own screens. Candidates to hide next.
   - Step 1 done and checked on the device: the Song screen, Add block / Change part / New part (Blank, Copy), labels while Home is held, Felucca's menu on GLO.
   - Step 2 done: the Part screen and the Sequence page (`eq_song.c` holds the song and the sequences).
     - Oct+ goes Song → Part → Sequence, and Oct− goes back.
@@ -202,6 +210,7 @@ The effects run in page order, each on what the pages before it made: instrument
     - The Env page became Instrument, the first track page. P and A work only there and on the Part screen, so the other pages lose the P/A row and the step grid moved up.
     - Tremolo has an on/off switch now (`FX_TON`) and starts at 50%. Drive is new (`FX_DRV`, `eq_drive` in `eq_fx.c`).
     - Host checks: tremolo switched off is 0 dB; Drive 100 lifts a quiet sine by 7.3 dB and keeps a quarter-scale one within 1.7 dB; the Mixer's tap / double tap gives tracks 1, 2 and M.
+- **RAM after the Track FX / Mixer EQ rework:** .data+.bss 68,892 B of 73,728 (4,836 spare; the build requires 4,096). The pool is 359,260 of 368,640. Image 536,068 B.
 - **Flash budget:** the app slot is 581,564 B. The build hides Felucca's CC0 samples (126 KB; its SAMPLE and SLICE engines then play a sine). After the track page rework the image is 528,600 B, so about 52 KB is free.
 - **Port order:**
   1. Screens and controls.
