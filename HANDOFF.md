@@ -71,8 +71,19 @@ Custom GPL-3.0 groovebox firmware for the M-Vave FM-1, designed in Figma and ref
 
 ### Track pages
 S cycles through: Instrument, Sequence, Chord (melodic tracks only), Feel, Rolls, Tremolo, Drive, Compressor, EQ. Entering a track opens Sequence. On the track pages, ENV jumps to Instrument, SEQ to Sequence and FX to Tremolo (FX opens the performance FX from every other screen). Holding GLO and turning S switches track and keeps the page (Chord falls back to Sequence on a drum track); letting go of GLO after that doesn't open Felucca's menu.
+Holding REC (0.6 s) on any track page asks "Clear what?": S picks, OCT+ clears, OCT− cancels (everywhere else, holding REC still asks to clear the performance FX recording). `eq_clear` in `eq_ui.c`.
+- Sequence: this track's steps in this part (its length stays). A sequence used by more than one part clears in all of them, as it's the same sequence.
+- Track: its sequences in every part, its Tremolo, Drive, Compressor and EQ back to new (`eq_fx_default`), and its envelope back to the preset's. Instrument and Mixer stay.
+- Part: every track's sequence in this part.
+- Song: every sequence, and every track's effects and envelope. Blocks, parts, instruments, the Mixer and the tempo stay.
+
 The effects run in page order, each on what the pages before it made: instrument → Tremolo → Drive → Compressor → EQ, then the Mixer's compressor.
-- **Instrument:** P instrument, A variation (only here and on the Part screen). ① attack, ② decay, ③ release, ④ sustain.
+- **Instrument:** P instrument, A variation (only here and on the Part screen). P goes Felt kit, Percussion, Mallet, Organ, Pad, Voices: the melodic ones together, so moving between them never passes a drum kit.
+  - Melodic ↔ drum converts the steps (`eq_set_inst`, `eq_to_drums`, `eq_to_melodic` in `eq_song.c`) and keeps the other kind's data, so going back restores it.
+    - Melodic → drum: each note goes to a lane by pitch. The sequence's pitches, low to high, are spread over the lanes in `EQ_LANE_UP` order (kick, snare, rim, hat; conga lo, conga hi, guiro, shaker). The whole melodic step (note, level, roll, roll time, chord: 21 bits) is kept in bits 9–15 of the four lanes. Every lane write keeps those bits (`EQ_KEEP`).
+    - Drum → melodic: a hit with a kept note gets it back, at the hit's level. A new hit gets its lane's note (C3, G3, C4, G4 by `EQ_LANE_PITCH`). Kept ties come back. Each lane's level and roll are kept in the step's three spare bytes (`m.rsv`). Roll time doesn't fit, so it comes back as 1 step.
+    - Edits made in between win: a hit removed loses its note, a note removed loses its hits.
+    - Host checks: Organ → Felt kit (one hit removed, one added) → Organ restores everything else exactly; repeated round trips are byte-identical. ① attack, ② decay, ③ release, ④ sustain.
 - **Sequence:**
   - ① time signature, ② lane, ③ length, ④ row.
   - Edit enters note edit mode: ④ moves between steps, ③ sets pitch ±3 octaves.
