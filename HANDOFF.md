@@ -65,6 +65,15 @@ Custom GPL-3.0 groovebox firmware for the M-Vave FM-1, designed in Figma and ref
 - Format version `EQF_VER` 2 (the Track FX and Mixer EQ changed `eqs`). Songs saved by an earlier build read as empty slots.
 - Not yet: renaming songs, deleting a slot, an unsaved-changes warning before loading.
 
+### MIDI clock
+- MENU (GLO tap) > MIDI > CLOCK: INT, USB or TRS. It's a device setting in EQUATOR (bits 1–2 of `ui_idle`, favorites.factory[15][10]; Felucca keeps it per project, but EQUATOR saves no Felucca projects). `eq_clock_ui` copies it into `song.g[G_CLOCK]` each frame. SCREEN WAKE is hidden to make room (the tab holds 8 rows).
+- Felucca's follower does the work (`midi_clock.c`): the tempo from every 6 pulses, the position between pulses interpolated but never past the next one, Start / Continue / Stop, and a stop after 0.5 s without pulses ("No clock (USB)"). `events_block` passes our player both the block's samples and the clock's units (`eq_play_block(n, units, ext)`).
+- `eq_play.c`: synced, the clock's units are the truth (a 1/16 = a quarter of `MIDI_CLOCK_GRID`, times Half time) and the in-step sample position follows them, so nothing drifts. The first pulse after Start or Continue is the downbeat; the step moves on the next.
+- External Start plays from the top: the part on a loop on the Sequence page (or the FX screen opened from it), else the song on a loop. Continue goes on from where the last Stop left it. Stop keeps the place, as a PLAY tap does. PLAY on the device also starts, then waits for pulses (0.5 s, then "No clock").
+- While synced the Song screen shows the source after the tempo ("119 USB") and ① doesn't change the tempo.
+- Not yet: Song Position Pointer (a DAW's Continue from another place starts from ours), sending clock out, a count-in when recording to an external Start.
+- Host checks: 96 pulses at 21 ms give 15 steps (95 intervals) and 119 BPM; Stop keeps step 15; Continue + 24 pulses reaches 18; no pulses for 0.8 s stops it with "No clock (USB)".
+
 ### Mixer
 - S cycles through: Levels & Pan, Reverb, Delay, Compressor/Limiter, EQ. (No Filter page: the DJ filter performance effect does that.)
 - White keys 1–5 select channels: 1–4 are the tracks, 5 is Master. A tap selects that channel alone; a double tap (within 320 ms) adds it to the ones selected before. Turning an encoder changes all the selected channels.
@@ -210,7 +219,7 @@ The effects run in page order, each on what the pages before it made: instrument
     - The Env page became Instrument, the first track page. P and A work only there and on the Part screen, so the other pages lose the P/A row and the step grid moved up.
     - Tremolo has an on/off switch now (`FX_TON`) and starts at 50%. Drive is new (`FX_DRV`, `eq_drive` in `eq_fx.c`).
     - Host checks: tremolo switched off is 0 dB; Drive 100 lifts a quiet sine by 7.3 dB and keeps a quarter-scale one within 1.7 dB; the Mixer's tap / double tap gives tracks 1, 2 and M.
-- **RAM after the Track FX / Mixer EQ rework:** .data+.bss 68,892 B of 73,728 (4,836 spare; the build requires 4,096). The pool is 359,260 of 368,640. Image 536,068 B.
+- **RAM after MIDI clock sync:** .data+.bss 68,908 B of 73,728 (4,820 spare; the build requires 4,096). The pool is 359,260 of 368,640. Image 536,756 B.
 - **Flash budget:** the app slot is 581,564 B. The build hides Felucca's CC0 samples (126 KB; its SAMPLE and SLICE engines then play a sine). After the track page rework the image is 528,600 B, so about 52 KB is free.
 - **Port order:**
   1. Screens and controls.
