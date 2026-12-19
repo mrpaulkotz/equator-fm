@@ -180,7 +180,7 @@ Felucca commits on top of the merged batch: the two instruments, and a fix to ou
 - **Fix: our biquads now keep their rounding remainder** (`eq_bq`, `eqx_bq1`: error feedback, as Felucca's `dc_block`). They truncated each output, and a low shelf's poles near DC could then hold an offset of about a thousand that changed whenever the sound did. That gave small thumps and slow tails out of Felucca's DC blocker, and swamped quiet sounds. Silence is exactly 0 again, and the EQ checks read closer to their design (low +12 at 5 kHz now 0.00 dB, was +0.20).
 - To try on the device: the eight sounds by ear (they are the prototype's, so judge them against it); CPU with a few Pad notes held (Tanpura runs two saws, the shaper and four filters per voice, one recomputed every block); whether the thumps or tails after sounds are gone.
 
-## New part from a genre (on `claude/eager-cannon-pglpzf`, host-checked, not yet on the device)
+## New part from a genre (merged, host-checked, not yet on the device)
 - **Seeds are for inspiration, not accurate genres.** They kickstart a vibe; no take should be the genre done right, and no two takes are the same. Keep it that way when changing them.
 - **New part lists "Seed: <genre>"** after Blank part: the prototype's 13 (Calypso, Cumbia, Samba, Baiao, Highlife, Afrobeat, Soukous, Maqsum, Benga, Khaleeji, Bhangra, Carnatic, Gamelan) in `EQ_SEEDS` (`eq_song.c`). Each has the prototype's time signature, length, swing, root, scale, drum and percussion templates, mallet template, organ style and chord progression. Baiao is written without its accent (our fonts have no ã).
 - **A seed makes a part with one new sequence per track**, by the track's instrument kind (`eq_seed_seq`), starting from the prototype's generator:
