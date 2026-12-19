@@ -181,15 +181,17 @@ Felucca commits on top of the merged batch: the two instruments, and a fix to ou
 - To try on the device: the eight sounds by ear (they are the prototype's, so judge them against it); CPU with a few Pad notes held (Tanpura runs two saws, the shaper and four filters per voice, one recomputed every block); whether the thumps or tails after sounds are gone.
 
 ## New part from a genre (on `claude/eager-cannon-pglpzf`, host-checked, not yet on the device)
+- **Seeds are for inspiration, not accurate genres.** They kickstart a vibe; no take should be the genre done right, and no two takes are the same. Keep it that way when changing them.
 - **New part lists "Seed: <genre>"** after Blank part: the prototype's 13 (Calypso, Cumbia, Samba, Baiao, Highlife, Afrobeat, Soukous, Maqsum, Benga, Khaleeji, Bhangra, Carnatic, Gamelan) in `EQ_SEEDS` (`eq_song.c`). Each has the prototype's time signature, length, swing, root, scale, drum and percussion templates, mallet template, organ style and chord progression. Baiao is written without its accent (our fonts have no ã).
-- **A seed makes a part with one new sequence per track**, by the track's instrument kind (`eq_seed_seq`), as the prototype's generator does:
-  - Kit and Percussion: each lane from its template (X accent, x normal, g ghost, ? a hit half the time, o a ghost 35% of the time). The templates name only the prototype's lanes, so Open hat, Cowbell, Wood block and Log start empty, as in the prototype.
+- **A seed makes a part with one new sequence per track**, by the track's instrument kind (`eq_seed_seq`), starting from the prototype's generator:
+  - Kit and Percussion: each lane from its template (X accent, x normal, g ghost, ? a hit half the time, o a ghost 35% of the time). Open hat, Cowbell, Wood block and Log aren't in the templates; each gets a sparse part 40% of the time (a hit every 3, 4, 6 or 8 steps, some skipped).
   - Mallet and Voices: a walk through the scale on the mallet rhythm (Voices start two degrees higher).
   - Organ: stabs on the rhythm from the progression, or held chords per segment, as the genre says.
   - Pad: a held chord per segment with a tie to its end; seven-note scales get diatonic sevenths (maj 7, 7, min 7, m7b5), others sus2.
+  - **Loosened on every take** (`eq_loose`, `eq_take`), beyond the prototype: a hit is dropped 12% of the time (never step 1's) or moved a level up or down 20%; a rest plays 7% of the time (mostly ghosts); this applies to the mallet and organ rhythms too. The progression is rotated 40% of the time and each chord wanders to another degree 25%, shared by Organ and Pad. Swing moves up to 4 either way; the mallet walk starts up to 2 degrees off.
   - The part is 4 bars. It needs a free part letter, 4 free sequence slots and room on every track, or it says "No room for a part".
 - **Preview:** holding SCL on a seed makes a fresh take and loops it solo at the song's tempo (a bar shows the loop's progress; the hint reads "Hold SCL", then "Playing"). Letting go stops it but keeps the take. Turning ④ to another seed while held makes a take of that one. OCT+ on the seed you heard keeps exactly that take; OCT+ on a seed not heard makes a new one. OCT−, or leaving the page, drops the take and frees its slots.
-- Checked on the host (`./build-firmware.sh screens`, "seed" lines and shots 58 to 60): the preview plays solo and uses 4 slots, OCT+ keeps the heard part, Cumbia's kit matches its template, a 6/8 seed (Highlife) gets 12-step sequences, OCT− frees the slots.
+- Checked on the host (`./build-firmware.sh screens`, "seed" lines and shots 58 to 60): the preview plays solo and uses 4 slots, OCT+ keeps the heard part, three takes of Calypso differ (16 to 21 kit steps) but keep its feel, a 6/8 seed (Highlife) gets 12-step sequences, OCT− frees the slots.
 - To try on the device: the preview by ear on a few genres, and that SCL's other uses (mutes on the Part screen) are unaffected.
 
 ## Firmware plan
