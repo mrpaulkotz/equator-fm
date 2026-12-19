@@ -45,14 +45,16 @@ Custom GPL-3.0 groovebox firmware for the M-Vave FM-1, designed in Figma and ref
 - **Play:** a single tap plays the song once; a double tap plays it on a loop, with a loop icon. On the sequence screen, Play loops the part only.
 
 ### Song screen
-- S jogs by bar. ① is BPM, ② the time signature, ③ the block's part, ④ the block (past the last: Add block).
+- S jogs by bar, stopped or playing (while playing the song jumps there at once: `eq_play_jump`). ① is BPM, ② the time signature, ③ the block's part, ④ the block (past the last: Add block).
+- Holding OCT+ and turning ④ moves the selected block left or right. On the Song screen OCT+ acts when it's let go, and not at all if ④ moved a block while it was held.
 - ③ continues past the parts:
   - "+" is New part.
   - "−" is Remove block.
   - Oct+ confirms; Oct− cancels.
-- Edit on a block opens Change part; Oct+ on "+" opens Add block.
+- Edit on a block opens Change part; Oct+ on "+" opens Add block. Add block, Change part and New part pick with ④.
 - New part offers Blank, 13 equatorial genre seeds, or Copy. Holding Sel previews a seed.
 - Home toggles between Song and the Mixer.
+- Holding REC on the Song screen or the Mixer asks what to clear: Delete song, Clear song (picked first), Clear performance FX. S or ④ picks, OCT+ does it, OCT− cancels. Delete song erases the slot in flash (`eq_erase_slot`) and opens a new song in it; Clear song empties every sequence and resets the track effects and envelopes but keeps blocks, parts, instruments, Mixer and tempo.
 - Holding Home shows labels.
 
 ### Saving (core only; the flow will be revisited)
@@ -62,8 +64,8 @@ Custom GPL-3.0 groovebox firmware for the M-Vave FM-1, designed in Figma and ref
 - Where: Felucca's user-sample slots (0xA0000..0xD7FFF, 8 areas) and its project slots (0x97000..0x9DFFF, the 9th). In the EQUATOR build the web editor's sample uploads are refused (`editor.c`) and Felucca project saves are refused (`storage.c` `st_save_to`), so nothing else writes there.
 - Saving and loading stop playback. Erasing the 7 sectors silences the audio for about 0.3 s.
 - Host checks: a save/load round trip restores everything exactly (FX recording included); 10 saves of one slot rotate through the areas; all 8 slots fill; a torn newest copy falls back to the older one; power-on loads the slot saved last.
-- Format version `EQF_VER` 2 (the Track FX and Mixer EQ changed `eqs`). Songs saved by an earlier build read as empty slots.
-- Not yet: renaming songs, deleting a slot, an unsaved-changes warning before loading.
+- Format version `EQF_VER` 3 (12-byte steps in 32 sequences). Version 2 songs still load (`eqf_get_v2`): the first 32 sequences in use are kept, melodic steps keep note, level, roll, roll time and chord, drum hits keep level, roll and roll time at pitch 0. A part whose sequence didn't fit gets another of its track's, or a new empty one. Saving writes version 3. Songs older than version 2 read as empty slots.
+- Not yet: renaming songs, an unsaved-changes warning before loading.
 
 ### MIDI clock
 - MENU (GLO tap) > MIDI > CLOCK: INT, USB or TRS. It's a device setting in EQUATOR (bits 1–2 of `ui_idle`, favorites.factory[15][10]; Felucca keeps it per project, but EQUATOR saves no Felucca projects). `eq_clock_ui` copies it into `song.g[G_CLOCK]` each frame. SCREEN WAKE is hidden to make room (the tab holds 8 rows).
@@ -89,36 +91,39 @@ Custom GPL-3.0 groovebox firmware for the M-Vave FM-1, designed in Figma and ref
 
 ### Part screen
 - ① and ② do nothing. ③ the part's length in bars, ④ the track. P and A change the selected track's instrument.
+- Holding REC asks: Clear part (every track's steps in this part) or Delete part (out of every block, its sequences freed; the only part can't be deleted).
+- Holding SEQ (0.6 s) opens "Copy sequence": the selected track's sequence to another part. ④ picks the part, OCT+ copies, OCT− cancels. If the target part shares its sequence with another part, the copy goes into a new sequence so the other part keeps its own (`eq_copy_do`).
 
 ### Track pages
-S cycles through: Instrument, Sequence, Chord (melodic tracks only), Feel, Rolls, Track FX 1, Track FX 2. Entering a track (OCT+ from the Part screen) opens Instrument. On the track pages, ENV jumps to Instrument, SEQ to Sequence and FX to Track FX 1 (FX opens the performance FX from every other screen). Holding GLO and turning S switches track and keeps the page (Chord falls back to Sequence on a drum track); letting go of GLO after that doesn't open Felucca's menu.
-Holding REC (0.6 s) on any track page asks "Clear what?": S picks, OCT+ clears, OCT− cancels (everywhere else, holding REC still asks to clear the performance FX recording). `eq_clear` in `eq_ui.c`.
-- Sequence: this track's steps in this part (its length stays). A sequence used by more than one part clears in all of them, as it's the same sequence.
-- Track: its sequences in every part, its Track FX 1 and 2 back to new (Tremolo and Drive, both off; `eq_fx_default`), and its envelope back to the preset's. Instrument and Mixer stay.
-- Part: every track's sequence in this part.
-- Song: every sequence, and every track's effects and envelope. Blocks, parts, instruments, the Mixer and the tempo stay.
+S cycles through: Instrument, Sequence, Chord (melodic tracks only), Feel, Rolls, Track FX 1, Track FX 2. The page's name is at the top right with the S badge; the track name stays top left (a long message there drops to the body font, and the count-in shows there in red). Entering a track (OCT+ from the Part screen) opens Instrument. On the track pages, ENV jumps to Instrument, SEQ to Sequence and FX to Track FX 1 (FX opens the performance FX from every other screen). Holding GLO and turning S switches track and keeps the page (Chord falls back to Sequence on a drum track); letting go of GLO after that doesn't open Felucca's menu.
+Holding REC (0.6 s) on any track page asks: Clear sequence or Reset track. S or ④ picks, OCT+ does it, OCT− cancels (on the FX screen it asks to clear the performance FX recording). `eq_clear_open` and `eq_clear` in `eq_ui.c`.
+- Clear sequence: this track's steps in this part, which clears its feel, chords and rolls too, and its swing back to 50%. Its length stays. A sequence used by more than one part clears in all of them, as it's the same sequence.
+- Reset track: its sequences in every part, length 16 and 4/4, the instrument back to the track's default (track 1 Felt kit, 2 Mallet, 3 Organ, 4 Percussion) at variation 1, Track FX 1 and 2 back to new (Tremolo and Drive, both off; `eq_fx_default`), and the envelope back to the preset's. The Mixer stays.
 
 The effects run in page order, each on what the pages before it made: instrument → Track FX 1 → Track FX 2, then the Mixer's compressor and EQ.
 - **Instrument:** P instrument, A variation (only here and on the Part screen). P goes Felt kit, Percussion, Mallet, Organ, Pad, Voices: the melodic ones together, so moving between them never passes a drum kit.
   - Melodic ↔ drum converts the steps (`eq_set_inst`, `eq_to_drums`, `eq_to_melodic` in `eq_song.c`) and keeps the other kind's data, so going back restores it.
-    - Melodic → drum: each note goes to a lane by pitch. The sequence's pitches, low to high, are spread over the lanes in `EQ_LANE_UP` order (kick, snare, rim, hat; conga lo, conga hi, guiro, shaker). The whole melodic step (note, level, roll, roll time, chord: 21 bits) is kept in bits 9–15 of the four lanes. Every lane write keeps those bits (`EQ_KEEP`).
-    - Drum → melodic: a hit with a kept note gets it back, at the hit's level. A new hit gets its lane's note (C3, G3, C4, G4 by `EQ_LANE_PITCH`). Kept ties come back. Each lane's level and roll are kept in the step's three spare bytes (`m.rsv`). Roll time doesn't fit, so it comes back as 1 step.
-    - Edits made in between win: a hit removed loses its note, a note removed loses its hits.
-    - Host checks: Organ → Felt kit (one hit removed, one added) → Organ restores everything else exactly; repeated round trips are byte-identical. ① attack, ② decay, ③ release, ④ sustain.
+    - Since drum hits carry a pitch, the conversion no longer keeps the other kind's data: it's a one-way translation each time.
+    - Melodic → drum: each note goes to a lane by pitch. The sequence's pitches, low to high, are spread over the lanes in `EQ_LANE_UP` order (kit: kick, snare, hat, open hat, cowbell, rim; percussion: log, conga lo, conga hi, wood block, guiro, shaker). Level, roll and roll time carry over, at pitch 0. Ties are dropped.
+    - Drum → melodic: each step's lowest lane with a hit becomes a note: the lane's pitch (`EQ_LANE_PITCH`: C3, E3, G3, C4, E4, G4) plus the hit's pitch, kept within C1..C7. Level, roll and roll time carry over.
+  - ① attack, ② decay, ③ release, ④ sustain.
 - **Sequence:**
-  - ① time signature, ② lane, ③ length, ④ row.
-  - OCT+ goes down from the row into its steps (note edit, melodic tracks): ④ moves between steps, ③ sets pitch ±3 octaves. OCT− goes back up to the row; OCT− again leaves to the Part screen. EDIT does nothing on track pages now.
+  - ① time signature, ② length, ③ lane (drums), ④ row.
+  - OCT+ goes down from the row into its steps (note edit), onto the row's first note (drums: its first hit on the lane). ④ moves between steps, ③ sets the pitch: melodic notes C1..C7; a drum or percussion hit −24..+24 semitones from its own sound. On drums ② changes lane. A white key there toggles the step and moves to it. OCT− goes back up to the row; OCT− again leaves to the Part screen. EDIT does nothing on track pages now.
+  - A drum hit's pitch moves its oscillators and their own filters (`eqe_pitch`, `V->dp` in `eq_eng.c`); the kit's shared bus filter stays put. On the grid, a pitched hit has a small dark bar at its top (up) or bottom (down).
+  - Steps are 12 bytes: 6 lanes of 16 bits for drums (bits 0–1 level, 2–5 roll, 6–8 roll time, 9–14 pitch), or note, level, roll, roll time, chord and 4 custom chord intervals for melodic tracks. 32 sequences of 64 steps (24 KB in `.pool`, as before).
   - Double-tapping a white key makes a tie.
   - **Realtime recording:** on the Sequence page, a REC tap arms it (pale dot; red while recording). Leaving the page or the screen disarms it. Everywhere else REC still arms the performance FX recording.
-    - While armed, the keys play the track instead of toggling steps: melodic tracks at the keys' own pitch (F3–G5, black keys too), drums on white keys 1–4 (the lanes). Stopped, they just play.
+    - While armed, the keys play the track instead of toggling steps: melodic tracks at the keys' own pitch (F3–G5, black keys too), drums on white keys 1–6 (the lanes). Stopped, they just play.
     - PLAY gives a bar's count-in ("Count-in n" top right, no playhead), then loops the part and records. Arming while it plays records at once.
     - Hits snap to the nearest step. One past a step's middle goes on the next step, which then doesn't play it a second time. Overdub: drum hits are added (an existing hit keeps its feel); a melodic note replaces the step's note, and holding it writes ties. Neutral level (the keys have no velocity).
     - The click: 1.5 kHz on the bar, 1 kHz on the song's beats, added after the master effects and the meters, while recording and during the count-in.
     - GLO + S changes track and keeps recording, on the new track.
     - In `eq_play.c` (`eqr`: a 16-event key queue from the UI, played and recorded in the audio interrupt; `eqk`: the click, rendered in `eq_master_fx`).
-- **Chord:** ① key and ② note shown only, ③ the chord, ④ the step. 24 chords, plus Auto, which uses key detection.
-- **Feel:** ① swing per sequence, ② lane, ③ Accent/Neutral/Ghost, ④ step.
-- **Rolls:** ① lane, ② roll time, ③ roll, ④ step. Ratchet, Bubble, Flam, Drag, Buzz, Bounce, Swell and Strum. Time runs from ½ step to 4 steps, and a long roll plays over the following steps.
+- **Chord:** ① key and ② note shown only, ③ the chord, ④ the step. Single, Auto (key detection), the prototype's 22, then 5, min add 9, 9sus4, 7b9, 7#9, maj7#11, min 6/9, maj 13, Quartal and Custom. New chords go before Custom so saved songs keep theirs.
+  - **Custom chord:** OCT+ on a note turns its chord into Custom, starting from the chord it had (Auto resolved). ①–④ set the four notes above the root, each Off or −12..+24 semitones from it; the corners show the interval and note name, the middle the chord's notes. OCT− leaves; a white key picking another step leaves too. Turning ③ onto Custom keeps the step's custom notes, or starts from the previous chord if it never had any. Stored per step (`m.civ`).
+- **Feel:** ① swing per sequence, ② lane, ③ Accent/Neutral/Ghost, ④ step. Velocities 30 / 78 / 127 (`EQ_VEL`): measured on the host, Ghost is about 14 dB under Neutral and Accent about 5–6 dB over it. A very loud kick's Accent is held back by the master limiter.
+- **Rolls:** ① roll time, ② lane, ③ roll, ④ step. Ratchet, Bubble, Flam, Drag, Buzz, Bounce, Swell and Strum. Time runs from ½ step to 4 steps, and a long roll plays over the following steps.
 - **Track FX 1 and 2:** P picks the effect for the slot (Tremolo, Drive, Phaser, Chorus); new tracks have Tremolo in 1 and Drive in 2, both off. Each slot keeps settings for all four effects (`eqs.tfx`, `eqs.tfp[track][slot][effect][4]`), so flipping P and back loses nothing. A slot runs only when on and its amount is above 0.
   - **Tremolo:** ① shape, ② time, ③ amount (50% by default), ④ on/off.
   - **Drive:** ③ amount, ④ on/off. EQUATOR's own (not in the prototype): tanh(k·x), k = 1 + 9 × amount, scaled so a voice at a quarter of full scale keeps its level. Quieter sounds come up (+7 dB at 100), loud ones round off.
@@ -127,17 +132,47 @@ The effects run in page order, each on what the pages before it made: instrument
   - The track Compressor and EQ pages are gone: the Mixer's compressor does the same job, and the EQ moved to the Mixer.
 
 ### Instruments (P), with 4 variations each (A)
-- Felt kit
+- Felt kit: Kick, Snare, Rim, Hat, Open hat, Cowbell
 - Mallet
 - Organ
-- Percussion
+- Percussion: Conga hi, Conga lo, Guiro, Shaker, Wood block, Log
 - Pad (Tanpura, Shruti, Ney, Bowed)
 - Voices (Cricket, Whistle, Cicada, Coqui)
 
 ### Performance FX
-- Press FX, then hold white keys 1–12; several at once. ① sets the last one pressed. FX or Oct− goes back.
+- Press FX, then hold white keys 1–12; several at once. ④ sets the last one pressed. FX or Oct− goes back.
+- Drop has four kinds (Kick only, Perc only, Melodic only, No kick or bass) and moves one kind per click of ④. Recordings made with the old 0–100 setting still play.
 - The 12: Tape stop, Beat repeat, Echo throw, Wash, Wobble, Radio, Drop, DJ filter, Tremolo, Half time, Freeze, Transpose.
 - A REC tap arms recording (a dot top right: pale when stopped, red while recording). While the song plays (not a part on its own), presses, lets-go and ① turns are stored at song steps and played back later. Holding REC asks to clear them (Oct+ clears, Oct− cancels).
+
+## Changes on branch `claude/eager-cannon-pglpzf` (host-checked, not yet on the device)
+Felucca commits on its branch of the same name, one per item (14 and 15 together, 7 and 8 together). Not built for the device yet (the toolchain can't be fetched in the cloud session), so the first thing is a build.
+
+The cloud session couldn't push to the Felucca fork (no GitHub App access to it), so the Felucca commits are in `felucca-eager-cannon.bundle` at the top of this repo, on top of `equator` (216b786). To take them:
+```
+cd Felucca
+git fetch ../felucca-eager-cannon.bundle claude/eager-cannon-pglpzf:claude/eager-cannon-pglpzf
+git checkout claude/eager-cannon-pglpzf
+```
+Then push that branch to the fork, or merge it into `equator`, and delete the bundle. The submodule pointer here is not moved yet, because the commits aren't on GitHub.
+1. S jogs the playhead while playing too.
+2. Add block / Change part / New part pick with ④.
+3. REC held: Song and Mixer: Delete song, Clear song, Clear performance FX. Part: Clear part, Delete part. Track pages: Clear sequence, Reset track.
+4. Song screen: OCT+ held + ④ moves the block.
+5. Performance FX: ④ sets the effect (was ①).
+6. Drop moves one kind per click.
+7. 9 more chords, and 8. Custom chord (OCT+ on the Chord page).
+9. Track pages: the page name top right, the content moved up.
+10. Drum and percussion hits have a pitch (note edit as on melodic tracks).
+11. Part screen: SEQ held copies the track's sequence to another part.
+12. Rolls: ② lane. 13. Feel: bigger level steps. 14 and 15. Open hat, Cowbell, Wood block, Log. 16. Sequence encoders: ① sig, ② length, ③ lane, ④ row.
+
+What to try on the device:
+- The build fits (RAM and flash: the step change keeps the sequence memory at 24 KB; the four new sounds add patch data and code).
+- A song saved by the previous build loads (version 2 migration) and plays as before.
+- The four new sounds and drum pitch by ear, and the Feel levels on a loud kit.
+- Delete song really erases the slot (power off and on: it stays gone).
+- CPU with drum pitch on several busy tracks (a pitched hit costs nothing extra; it only offsets the pitch).
 
 ## Firmware plan
 - **Base:** a fork of Felucca. It's fully open C, with its own sequencer and DSP, Linux/WSL builds and host tests.
@@ -166,7 +201,7 @@ The effects run in page order, each on what the pages before it made: instrument
     - Oct+ goes Song → Part → Sequence, and Oct− goes back.
     - The white keys enter steps. On a melodic track a double tap makes a tie. EDIT gives note edit: ③ moves the step, ④ changes the pitch.
     - SCL held + keys 1–4 mutes tracks.
-    - Memory: 48 sequence slots of 64 steps × 8 B (24 KB, in Felucca's `.pool`).
+    - Memory: 32 sequence slots of 64 steps × 12 B (24 KB, in Felucca's `.pool`; it was 48 × 8 B).
   - Step 3 (playback) is built and rendered, but not yet checked on the device. It's in `eq_play.c`.
     - Felucca's own sequencer is switched off by one hook in `seq.c` (`events_block`, `#ifdef EQUATOR`; `felucca.c` defines it). Ours runs there, in the audio interrupt, once per 32-sample block.
     - Felucca's four tracks play our four. Its engines and presets stand in for our instruments (the `EQ_SND` table): a variation (A) picks the preset.
@@ -209,7 +244,8 @@ The effects run in page order, each on what the pages before it made: instrument
   - Step 9 (our instruments, part 1) is built and rendered on the host, not yet heard on the device. Felt kit, Mallet, Organ and Percussion are now the prototype's sounds; Pad and Voices are still Felucca stand-ins.
     - `eq_eng.c` is a new Felucca engine (ENGI_EQ, last in `engines.c` ENGINES, `#ifdef EQUATOR`; `core.h` NENGINES +1, and an entry each in `midi_control.c` MIDI_CC_ENG and `fx.c` ENG_VCOST). Felucca still does voices, the Env page ADSR, level, pan and sends.
     - The sounds are data: `tools/gen_eq_patches.py` transcribes the prototype's `voice()` (oscillators, noise, glides, the prototype's G and EN envelopes, Web Audio filters) into `build/gen/eq_patches.h`. Edit sounds there, in the prototype's units.
-    - Presets: one per instrument and variation (P_E0 instrument, P_E1 variation), with the prototype's Env defaults. Drum and percussion lanes are notes 36–39.
+    - Presets: one per instrument and variation (P_E0 instrument, P_E1 variation), with the prototype's Env defaults. Drum and percussion lanes are notes 36–41.
+    - Open hat, Cowbell, Wood block and Log are EQUATOR's own (not in the prototype), in `gen_eq_patches.py`: Open hat is band-passed noise with a longer decay and a click; Cowbell two squares at 562 and 845 Hz through a 1.3 kHz band-pass; Wood block a 1.2 kHz sine with a 2.62× partial and a noise tick; Log a 196 Hz sine with octave and 3.9× partials. Tune them by ear.
     - Velocity follows the prototype's curve, (v/100)^1.5 × 1.25.
     - The prototype's final 8.5 kHz low-pass is now on our master (`eq_master_fx`, after the compressor).
     - `./build-firmware.sh screens` also writes every sound to `Felucca/build/eq_sounds/*.wav` (A4 for melodic ones).
