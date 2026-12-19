@@ -143,7 +143,7 @@ The effects run in page order, each on what the pages before it made: instrument
 - Press FX, then hold white keys 1–12; several at once. ④ sets the last one pressed. FX or Oct− goes back.
 - Drop has four kinds (Kick only, Perc only, Melodic only, No kick or bass) and moves one kind per click of ④. Recordings made with the old 0–100 setting still play.
 - The 12: Tape stop, Beat repeat, Echo throw, Wash, Wobble, Radio, Drop, DJ filter, Tremolo, Half time, Freeze, Transpose.
-- A REC tap arms recording (a dot top right: pale when stopped, red while recording). While the song plays (not a part on its own), presses, lets-go and ① turns are stored at song steps and played back later. Holding REC asks to clear them (Oct+ clears, Oct− cancels).
+- A REC tap arms recording (a dot top right: pale when stopped, red while recording). While the song plays (not a part on its own), presses, lets-go and ④ turns are stored at song steps and played back later. Holding REC asks to clear them (Oct+ clears, Oct− cancels).
 
 ## Changes on branch `claude/eager-cannon-pglpzf` (host-checked, not yet on the device)
 Felucca commits on its branch of the same name, one per item (14 and 15 together, 7 and 8 together). Not built for the device yet (the toolchain can't be fetched in the cloud session), so the first thing is a build.
