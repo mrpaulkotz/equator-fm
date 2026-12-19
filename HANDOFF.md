@@ -167,7 +167,7 @@ What to try on the device:
 - Delete song really erases the slot (power off and on: it stays gone).
 - CPU with drum pitch on several busy tracks (a pitched hit costs nothing extra; it only offsets the pitch).
 
-## Pad and Voices (on `claude/eager-cannon-pglpzf`, host-checked, not yet on the device)
+## Pad and Voices (merged, host-checked, not yet on the device)
 Felucca commits on top of the merged batch: the two instruments, and a fix to our biquads.
 - **Pad and Voices are ours now** (`pad()` and `voices()` in `tools/gen_eq_patches.py`), transcribed from the prototype's `voice()`. Felucca's stand-ins are gone from `EQ_SND`.
   - Tanpura: two saws 4 cents apart through a tanh waveshaper, a resonant peak (+14 dB, Q 9) that a 0.72 Hz saw LFO sweeps over the overtones while the level dips with it (the re-pluck), then a −18 dB dip at 950 Hz and two low-passes.
