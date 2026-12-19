@@ -145,10 +145,8 @@ The effects run in page order, each on what the pages before it made: instrument
 - The 12: Tape stop, Beat repeat, Echo throw, Wash, Wobble, Radio, Drop, DJ filter, Tremolo, Half time, Freeze, Transpose.
 - A REC tap arms recording (a dot top right: pale when stopped, red while recording). While the song plays (not a part on its own), presses, lets-go and ④ turns are stored at song steps and played back later. Holding REC asks to clear them (Oct+ clears, Oct− cancels).
 
-## Changes on branch `claude/eager-cannon-pglpzf` (host-checked, not yet on the device)
-Felucca commits on its branch of the same name, one per item (14 and 15 together, 7 and 8 together). Not built for the device yet (the toolchain can't be fetched in the cloud session), so the first thing is a build.
-
-The `Felucca` submodule here points at that branch's head. To take it: `git checkout claude/eager-cannon-pglpzf`, then `git submodule update --init --recursive`. Merge both branches (this repo's into `main`, Felucca's into `equator`) once it works on the device.
+## The 16-change batch (merged, host-checked, not yet on the device)
+Merged into Felucca's `equator` (26a625c) and this repo's `main`, one Felucca commit per item (14 and 15 together, 7 and 8 together). Not built for the device yet (the toolchain can't be fetched in the cloud session), so the first thing is a build. The heads before the batch: `equator` 216b786, `main` b83a3cf.
 
 1. S jogs the playhead while playing too.
 2. Add block / Change part / New part pick with ④.
