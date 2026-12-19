@@ -136,8 +136,8 @@ The effects run in page order, each on what the pages before it made: instrument
 - Mallet
 - Organ
 - Percussion: Conga hi, Conga lo, Guiro, Shaker, Wood block, Log
-- Pad (Tanpura, Shruti, Ney, Bowed)
-- Voices (Cricket, Whistle, Cicada, Coqui)
+- Pad: Tanpura, Shruti, Ney, Bowed. Held while the note sounds; a pad note sounds two steps at least, as in the prototype.
+- Voices: Cricket, Whistle, Cicada, Coqui. Short calls that end on their own.
 
 ### Performance FX
 - Press FX, then hold white keys 1–12; several at once. ④ sets the last one pressed. FX or Oct− goes back.
@@ -166,6 +166,19 @@ What to try on the device:
 - The four new sounds and drum pitch by ear, and the Feel levels on a loud kit.
 - Delete song really erases the slot (power off and on: it stays gone).
 - CPU with drum pitch on several busy tracks (a pitched hit costs nothing extra; it only offsets the pitch).
+
+## Pad and Voices (on `claude/eager-cannon-pglpzf`, host-checked, not yet on the device)
+Felucca commits on top of the merged batch: the two instruments, and a fix to our biquads.
+- **Pad and Voices are ours now** (`pad()` and `voices()` in `tools/gen_eq_patches.py`), transcribed from the prototype's `voice()`. Felucca's stand-ins are gone from `EQ_SND`.
+  - Tanpura: two saws 4 cents apart through a tanh waveshaper, a resonant peak (+14 dB, Q 9) that a 0.72 Hz saw LFO sweeps over the overtones while the level dips with it (the re-pluck), then a −18 dB dip at 950 Hz and two low-passes.
+  - Shruti: square plus saw (5 cents apart), a slow 0.22 Hz bellows swell, low-pass 1.6 kHz.
+  - Ney: a sine that scoops up into pitch over 0.25 s, a soft triangle an octave up, breath noise, vibrato fading in from 0.4 s to 1.1 s.
+  - Bowed: vibraphone partials 1, 4 and 10, each a pair 0.25 Hz apart (the beat is exact at the Pad's A3 and scales with pitch), a slow swell that settles, a 4.6 Hz tremolo.
+  - Cricket: four gated pulses with the pitch stepping down, high-passed. Whistle: a rise and fall with a 31 Hz trill and a breath. Cicada: a saw chopped at 115 Hz through a band-pass that sweeps up and back. Coqui: a short "ko", then a rising "kee".
+- **The engine gained** (`eq_eng.c`, all per patch): a modulation LFO (sine, saw, square) that moves the level (of every op, or of the bus after its filters) and the bus filters' pitch; a pitch curve for the bus filters; a waveshaper on the bus (Web Audio's WaveShaper: input clipped to ±1, then the curve) with a gain after it; peaking filters with Web Audio's width (damping 1 / (A·Q), so a boost narrows); four bus filters; vibrato that fades in after a delay; and multi-step level and pitch curves (`SEG`, `pseg`). Memory: 6,080 B of the 12,888 an engine may use.
+- **Checked against the prototype itself**, rendered offline in Chromium (`tools/render-prototype.js` in this repo; `./build-firmware.sh screens` prints the firmware's side as "held Pad" and "sound" lines). Levels are within about 2 dB once our 3 dB lower overall level is allowed for (the Organ and kick measure the same). Held notes move the same way: Tanpura's plucks at 0.7 s and 2.1 s, Shruti's and Bowed's beating (Bowed nulls at 2 s in both). The Voices have the same lengths (Cricket 101 ms against 104, Coqui 156 against 165, Cicada 316 against 331) and Cicada's band sweeps the same way.
+- **Fix: our biquads now keep their rounding remainder** (`eq_bq`, `eqx_bq1`: error feedback, as Felucca's `dc_block`). They truncated each output, and a low shelf's poles near DC could then hold an offset of about a thousand that changed whenever the sound did. That gave small thumps and slow tails out of Felucca's DC blocker, and swamped quiet sounds. Silence is exactly 0 again, and the EQ checks read closer to their design (low +12 at 5 kHz now 0.00 dB, was +0.20).
+- To try on the device: the eight sounds by ear (they are the prototype's, so judge them against it); CPU with a few Pad notes held (Tanpura runs two saws, the shaper and four filters per voice, one recomputed every block); whether the thumps or tails after sounds are gone.
 
 ## Firmware plan
 - **Base:** a fork of Felucca. It's fully open C, with its own sequencer and DSP, Linux/WSL builds and host tests.
@@ -234,7 +247,7 @@ What to try on the device:
     - Freeze and Tape stop share Felucca's slicer buffer (`sl_buf`, 32 KB, borrowed for good: 8192 stereo frames at 22.05 kHz). The last one pressed plays. Freeze's slice is capped at about 250 ms (the prototype allows 500). Tape stop keeps the full 0.2–2 s.
     - The recording: up to 256 events (2 KB, `.pool`). Settings and the recording aren't saved yet.
     - RAM: the pool has 9.4 KB spare; the build requires 8 KB. Little room left for buffers.
-  - Step 9 (our instruments, part 1) is built and rendered on the host, not yet heard on the device. Felt kit, Mallet, Organ and Percussion are now the prototype's sounds; Pad and Voices are still Felucca stand-ins.
+  - Step 9 (our instruments, part 1) is built and rendered on the host, not yet heard on the device. Felt kit, Mallet, Organ and Percussion are now the prototype's sounds; Pad and Voices followed later (see "Pad and Voices" above).
     - `eq_eng.c` is a new Felucca engine (ENGI_EQ, last in `engines.c` ENGINES, `#ifdef EQUATOR`; `core.h` NENGINES +1, and an entry each in `midi_control.c` MIDI_CC_ENG and `fx.c` ENG_VCOST). Felucca still does voices, the Env page ADSR, level, pan and sends.
     - The sounds are data: `tools/gen_eq_patches.py` transcribes the prototype's `voice()` (oscillators, noise, glides, the prototype's G and EN envelopes, Web Audio filters) into `build/gen/eq_patches.h`. Edit sounds there, in the prototype's units.
     - Presets: one per instrument and variation (P_E0 instrument, P_E1 variation), with the prototype's Env defaults. Drum and percussion lanes are notes 36–41.
@@ -242,7 +255,6 @@ What to try on the device:
     - Velocity follows the prototype's curve, (v/100)^1.5 × 1.25.
     - The prototype's final 8.5 kHz low-pass is now on our master (`eq_master_fx`, after the compressor).
     - `./build-firmware.sh screens` also writes every sound to `Felucca/build/eq_sounds/*.wav` (A4 for melodic ones).
-    - Still to do: Pad (Tanpura, Shruti, Ney, Bowed) and Voices (Cricket, Whistle, Cicada, Coqui). They need AM and vibrato LFOs, filter sweeps, a wave-shaper and pitch curves.
     - CPU per voice is unmeasured on the device; the cost table entry is a guess.
   - Usability rework (from using the device) is built and rendered on the host, not yet checked on the device. The controls are as described under Song screen, Part screen, Mixer and Track pages above.
     - The Env page became Instrument, the first track page. P and A work only there and on the Part screen, so the other pages lose the P/A row and the step grid moved up.
