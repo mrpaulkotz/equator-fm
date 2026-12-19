@@ -52,7 +52,7 @@ Custom GPL-3.0 groovebox firmware for the M-Vave FM-1, designed in Figma and ref
   - "−" is Remove block.
   - Oct+ confirms; Oct− cancels.
 - Edit on a block opens Change part; Oct+ on "+" opens Add block. Add block, Change part and New part pick with ④.
-- New part offers Blank, 13 equatorial genre seeds, or Copy. Holding Sel previews a seed.
+- New part offers Blank, 13 equatorial genre seeds, or Copy. Holding SCL on a seed loops a take of it; OCT+ keeps the take heard.
 - Home toggles between Song and the Mixer.
 - Holding REC on the Song screen or the Mixer asks what to clear: Delete song, Clear song (picked first), Clear performance FX. S or ④ picks, OCT+ does it, OCT− cancels. Delete song erases the slot in flash (`eq_erase_slot`) and opens a new song in it; Clear song empties every sequence and resets the track effects and envelopes but keeps blocks, parts, instruments, Mixer and tempo.
 - Holding Home shows labels.
@@ -179,6 +179,18 @@ Felucca commits on top of the merged batch: the two instruments, and a fix to ou
 - **Checked against the prototype itself**, rendered offline in Chromium (`tools/render-prototype.js` in this repo; `./build-firmware.sh screens` prints the firmware's side as "held Pad" and "sound" lines). Levels are within about 2 dB once our 3 dB lower overall level is allowed for (the Organ and kick measure the same). Held notes move the same way: Tanpura's plucks at 0.7 s and 2.1 s, Shruti's and Bowed's beating (Bowed nulls at 2 s in both). The Voices have the same lengths (Cricket 101 ms against 104, Coqui 156 against 165, Cicada 316 against 331) and Cicada's band sweeps the same way.
 - **Fix: our biquads now keep their rounding remainder** (`eq_bq`, `eqx_bq1`: error feedback, as Felucca's `dc_block`). They truncated each output, and a low shelf's poles near DC could then hold an offset of about a thousand that changed whenever the sound did. That gave small thumps and slow tails out of Felucca's DC blocker, and swamped quiet sounds. Silence is exactly 0 again, and the EQ checks read closer to their design (low +12 at 5 kHz now 0.00 dB, was +0.20).
 - To try on the device: the eight sounds by ear (they are the prototype's, so judge them against it); CPU with a few Pad notes held (Tanpura runs two saws, the shaper and four filters per voice, one recomputed every block); whether the thumps or tails after sounds are gone.
+
+## New part from a genre (on `claude/eager-cannon-pglpzf`, host-checked, not yet on the device)
+- **New part lists "Seed: <genre>"** after Blank part: the prototype's 13 (Calypso, Cumbia, Samba, Baiao, Highlife, Afrobeat, Soukous, Maqsum, Benga, Khaleeji, Bhangra, Carnatic, Gamelan) in `EQ_SEEDS` (`eq_song.c`). Each has the prototype's time signature, length, swing, root, scale, drum and percussion templates, mallet template, organ style and chord progression. Baiao is written without its accent (our fonts have no ã).
+- **A seed makes a part with one new sequence per track**, by the track's instrument kind (`eq_seed_seq`), as the prototype's generator does:
+  - Kit and Percussion: each lane from its template (X accent, x normal, g ghost, ? a hit half the time, o a ghost 35% of the time). The templates name only the prototype's lanes, so Open hat, Cowbell, Wood block and Log start empty, as in the prototype.
+  - Mallet and Voices: a walk through the scale on the mallet rhythm (Voices start two degrees higher).
+  - Organ: stabs on the rhythm from the progression, or held chords per segment, as the genre says.
+  - Pad: a held chord per segment with a tie to its end; seven-note scales get diatonic sevenths (maj 7, 7, min 7, m7b5), others sus2.
+  - The part is 4 bars. It needs a free part letter, 4 free sequence slots and room on every track, or it says "No room for a part".
+- **Preview:** holding SCL on a seed makes a fresh take and loops it solo at the song's tempo (a bar shows the loop's progress; the hint reads "Hold SCL", then "Playing"). Letting go stops it but keeps the take. Turning ④ to another seed while held makes a take of that one. OCT+ on the seed you heard keeps exactly that take; OCT+ on a seed not heard makes a new one. OCT−, or leaving the page, drops the take and frees its slots.
+- Checked on the host (`./build-firmware.sh screens`, "seed" lines and shots 58 to 60): the preview plays solo and uses 4 slots, OCT+ keeps the heard part, Cumbia's kit matches its template, a 6/8 seed (Highlife) gets 12-step sequences, OCT− frees the slots.
+- To try on the device: the preview by ear on a few genres, and that SCL's other uses (mutes on the Part screen) are unaffected.
 
 ## Firmware plan
 - **Base:** a fork of Felucca. It's fully open C, with its own sequencer and DSP, Linux/WSL builds and host tests.
