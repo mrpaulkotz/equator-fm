@@ -19,7 +19,7 @@ Custom GPL-3.0 groovebox firmware for the M-Vave FM-1, designed in Figma and ref
 - Plain, direct language, without em dashes.
 - Iterative: small changes, test, show, then ask.
 - The user does all git commits.
-- Sound aim: 1970s tropicalia via minimal techno and lo-fi. Cottage-y, not big. Good sounds from the start, not endless tweaking. Liked firmwares: JIANT, Mutable Dreams, H1.
+- Sound aim: 1970s tropicalia via minimal techno and lo-fi. Cottage-y, not big. Overall the sounds have a natural, earthy, synthetic vibe: sines with small pitch drops, filtered noise, felt-like low-passes. New sounds should fit that (no buzzy squares or bright 808-style tones). Good sounds from the start, not endless tweaking. Liked firmwares: JIANT, Mutable Dreams, H1.
 
 ## Hardware and controls
 - **Screen:** 240×240, RGB565, drawn in 16-row bands.
@@ -245,7 +245,7 @@ What to try on the device:
     - `eq_eng.c` is a new Felucca engine (ENGI_EQ, last in `engines.c` ENGINES, `#ifdef EQUATOR`; `core.h` NENGINES +1, and an entry each in `midi_control.c` MIDI_CC_ENG and `fx.c` ENG_VCOST). Felucca still does voices, the Env page ADSR, level, pan and sends.
     - The sounds are data: `tools/gen_eq_patches.py` transcribes the prototype's `voice()` (oscillators, noise, glides, the prototype's G and EN envelopes, Web Audio filters) into `build/gen/eq_patches.h`. Edit sounds there, in the prototype's units.
     - Presets: one per instrument and variation (P_E0 instrument, P_E1 variation), with the prototype's Env defaults. Drum and percussion lanes are notes 36–41.
-    - Open hat, Cowbell, Wood block and Log are EQUATOR's own (not in the prototype), in `gen_eq_patches.py`: Open hat is band-passed noise with a longer decay and a click; Cowbell two squares at 562 and 845 Hz through a 1.3 kHz band-pass; Wood block a 1.2 kHz sine with a 2.62× partial and a noise tick; Log a 196 Hz sine with octave and 3.9× partials. Tune them by ear.
+    - Open hat, Cowbell, Wood block and Log are EQUATOR's own (not in the prototype), in `gen_eq_patches.py`: Open hat is the hat's noise, lower and darker, with a longer decay and a click; Cowbell a soft, agogo-like bell: two sines settling into 562 and 845 Hz, a faint triangle partial and a wooden tick, through the kit's felt low-pass; Wood block a 1.2 kHz sine with a 2.62× partial and a noise tick; Log a 196 Hz sine with octave and 3.9× partials. Tune them by ear.
     - Velocity follows the prototype's curve, (v/100)^1.5 × 1.25.
     - The prototype's final 8.5 kHz low-pass is now on our master (`eq_master_fx`, after the compressor).
     - `./build-firmware.sh screens` also writes every sound to `Felucca/build/eq_sounds/*.wav` (A4 for melodic ones).
