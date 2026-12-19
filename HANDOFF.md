@@ -148,13 +148,7 @@ The effects run in page order, each on what the pages before it made: instrument
 ## Changes on branch `claude/eager-cannon-pglpzf` (host-checked, not yet on the device)
 Felucca commits on its branch of the same name, one per item (14 and 15 together, 7 and 8 together). Not built for the device yet (the toolchain can't be fetched in the cloud session), so the first thing is a build.
 
-The cloud session couldn't push to the Felucca fork (no GitHub App access to it), so the Felucca commits are in `felucca-eager-cannon.bundle` at the top of this repo, on top of `equator` (216b786). To take them:
-```
-cd Felucca
-git fetch ../felucca-eager-cannon.bundle claude/eager-cannon-pglpzf:claude/eager-cannon-pglpzf
-git checkout claude/eager-cannon-pglpzf
-```
-Then push that branch to the fork, or merge it into `equator`, and delete the bundle. The submodule pointer here is not moved yet, because the commits aren't on GitHub.
+The `Felucca` submodule here points at that branch's head. To take it: `git checkout claude/eager-cannon-pglpzf`, then `git submodule update --init --recursive`. Merge both branches (this repo's into `main`, Felucca's into `equator`) once it works on the device.delete the bundle. The submodule pointer here is not moved yet, because the commits aren't on GitHub.
 1. S jogs the playhead while playing too.
 2. Add block / Change part / New part pick with ④.
 3. REC held: Song and Mixer: Delete song, Clear song, Clear performance FX. Part: Clear part, Delete part. Track pages: Clear sequence, Reset track.
