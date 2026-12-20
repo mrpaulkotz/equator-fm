@@ -93,7 +93,12 @@ Custom GPL-3.0 groovebox firmware for the M-Vave FM-1, designed in Figma and ref
 ### Part screen
 - ① and ② do nothing. ③ the part's length in bars, ④ the track. P and A change the selected track's instrument.
 - Holding REC asks: Clear part (every track's steps in this part) or Delete part (out of every block, its sequences freed; the only part can't be deleted).
-- Holding SEQ (0.6 s) opens "Copy sequence": the selected track's sequence to another part. ④ picks the part, OCT+ copies, OCT− cancels. If the target part shares its sequence with another part, the copy goes into a new sequence so the other part keeps its own (`eq_copy_do`).
+- Holding SEQ (0.6 s) opens "Copy or link" for the selected track's sequence. ④ picks what, OCT+ goes on, then ④ picks the part and OCT+ does it; OCT− steps back, then cancels.
+  - **Copy to a part:** the other part gets its own copy. If the target part shares its sequence with another part, the copy goes into a new sequence so the other part keeps its own (`eq_copy_do`).
+  - **Link to a part:** the other part plays this same sequence (`eq_link_do`: its `pseq` points at the same slot), so an edit in either part changes both. The sequence it played before is freed unless a third part plays it. Parts linked already aren't offered.
+  - **Unlink** (offered while linked): this part gets its own copy; the others stay linked to each other.
+  - Linked tracks show a chain icon after the instrument on the Part screen and after the title on the track pages. Clear sequence and Clear part on a linked sequence clear it in every part that plays it.
+  - Memory: the 32 slots are fixed RAM (24 KB) either way, but a link takes no slot of its own, so it leaves more for new parts, and a save stores the one sequence once (smaller save).
 
 ### Track pages
 S cycles through: Instrument, Sequence, Chord (melodic tracks only), Feel, Rolls, Track FX 1, Track FX 2. The page's name is at the top right with the S badge; the track name stays top left (a long message there drops to the body font, and the count-in shows there in red). Entering a track (OCT+ from the Part screen) opens Instrument. On the track pages, ENV jumps to Instrument, SEQ to Sequence and FX to Track FX 1 (FX opens the performance FX from every other screen). Holding GLO and turning S switches track and keeps the page (Chord falls back to Sequence on a drum track); letting go of GLO after that doesn't open Felucca's menu.
