@@ -148,8 +148,27 @@ The effects run in page order, each on what the pages before it made: instrument
 ### Performance FX
 - Press FX, then hold white keys 1–12; several at once. ④ sets the last one pressed. FX or Oct− goes back.
 - Drop has four kinds (Kick only, Perc only, Melodic only, No kick or bass) and moves one kind per click of ④. Recordings made with the old 0–100 setting still play.
-- The 12: Tape stop, Beat repeat, Echo throw, Wash, Wobble, Radio, Drop, DJ filter, Tremolo, Half time, Freeze, Transpose.
+- The 12: Tape stop, Beat repeat, Echo throw, Wash, Wobble, Radio, Drop, DJ filter, Tremolo, Half time, Freeze, Transpose. Then **Life** on key 13 (below).
 - A REC tap arms recording (a dot top right: pale when stopped, red while recording). While the song plays (not a part on its own), presses, lets-go and ④ turns are stored at song steps and played back later. Holding REC asks to clear them (Oct+ clears, Oct− cancels).
+
+## Life (on `claude/eager-cannon-pglpzf`, host-checked, not yet on the device)
+The tracks as a small ecosystem: they move each other. The idea comes from JIANT FM's LIFE (another FM-1 firmware built on Felucca), made our own and earthy, as a performance effect so it can change over a song and be recorded.
+- **Control:** FX screen, white key 13. Latched, not held: a tap on, a tap off, and it stays on on every screen (the FX list shows it in teal, with ④ its amount). ④ is the amount, 0 to 100, named Stirring, Alive, Wild, Feral (default 40). The taps and ④ record like the other effects. Off (or 0), everything plays and sounds exactly as before.
+- **Sound** (`eql_track` in `eq_pfx.c`, called at the end of each track's chain in `eq_fx.c`, before Felucca's level, pan and sends; `eql_block` once a block from the master):
+  - Each track's level is followed (fast up, 150 ms down); the others react a block late, weighted by instrument (`EQL_W`, source kind on target kind): the kit presses the Pad hardest, then the Voices and Organ, the Mallet less; the Percussion lifts the Mallet; the Pad lifts the rest a little; melodic tracks press each other lightly.
+  - Pressure (eased in over 10 ms): the level down to −6 dB and a one-pole low-pass closing from 16 kHz to 450 Hz. A lift: up to +2.5 dB.
+  - Stereo: busy neighbours push a track off its Mixer pan (even tracks one way, odd the other; up to 40 of 64, a step a block); the sides swap every 4 bars. The pans go back when Life comes to rest.
+  - Breath: each track's level drifts ±1 dB, a new target every 0.4 s.
+  - Past 60 the depth grows faster (×1.6 at 100), and a leader is added per track that changes every 4 bars (who moves whom changes).
+  - The depth glides 0.3 s to the amount. CPU: four peak followers, a gain ramp and a one-pole filter per track while on; nothing at rest.
+- **Steps** (`eq_play.c`, `eq_life_*`; chances grow with the amount, rolled each time):
+  - A melodic note on the kick is pushed late, 8 to 38 ms (70% at 100).
+  - The Pad drops its chord's top note when the Organ plays on the same step (60%).
+  - A silent melodic track sometimes answers a note another just played 1 or 2 steps back, as a ghost, its pitch moved near its own (25%).
+  - The Percussion's accent gives way (a level down) when another track accents the same step (60%).
+  - The kit and the Percussion answer each other's accent with a ghost on the next empty step (the hat, the shaker; 35%).
+- Host checks (`./build-firmware.sh screens`, the "life" lines; `build/eq_sounds/life_*_cumbia.wav`, a Cumbia take at 0, 40 and 100 with the Mallet, then the Percussion): at 100 the Pad's gain moves 41% to 101%, track 2's pan swings to −63, every kind of collision happens, no new clicks (the sharpest sample jumps are no larger than with Life off); Life off puts every pan back; a take records on, ④ and off at their steps and replays them.
+- At 100 the mix is about 3 dB quieter (the Pad pressed most of the time). The weights, depths and chances are guesses to set by ear on the device.
 
 ## The 16-change batch (merged, host-checked, not yet on the device)
 Merged into Felucca's `equator` (26a625c) and this repo's `main`, one Felucca commit per item (14 and 15 together, 7 and 8 together). Not built for the device yet (the toolchain can't be fetched in the cloud session), so the first thing is a build. The heads before the batch: `equator` 216b786, `main` b83a3cf.
