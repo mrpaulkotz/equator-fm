@@ -151,7 +151,7 @@ The effects run in page order, each on what the pages before it made: instrument
 - The 12: Tape stop, Beat repeat, Echo throw, Wash, Wobble, Radio, Drop, DJ filter, Tremolo, Half time, Freeze, Transpose. Then **Life** on key 13 (below).
 - A REC tap arms recording (a dot top right: pale when stopped, red while recording). While the song plays (not a part on its own), presses, lets-go and ④ turns are stored at song steps and played back later. Holding REC asks to clear them (Oct+ clears, Oct− cancels).
 
-## Life (on `claude/eager-cannon-pglpzf`, host-checked, not yet on the device)
+## Life (merged, host-checked, not yet on the device)
 The tracks as a small ecosystem: they move each other. The idea comes from JIANT FM's LIFE (another FM-1 firmware built on Felucca), made our own and earthy, as a performance effect so it can change over a song and be recorded.
 - **Control:** FX screen, white key 13. Latched, not held: a tap on, a tap off, and it stays on on every screen (the FX list shows it in teal, with ④ its amount). ④ is the amount, 0 to 100, named Stirring, Alive, Wild, Feral (default 40). The taps and ④ record like the other effects. Off (or 0), everything plays and sounds exactly as before.
 - **Sound** (`eql_track` in `eq_pfx.c`, called at the end of each track's chain in `eq_fx.c`, before Felucca's level, pan and sends; `eql_block` once a block from the master):
